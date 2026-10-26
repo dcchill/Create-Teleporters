@@ -12,6 +12,8 @@ public final class TrainPortalMixinPlugin implements IMixinConfigPlugin {
 	public String getRefMapperConfig() { return null; }
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
 		try {
+			if (mixinClassName.endsWith("SablePortalAssemblyMixin") || mixinClassName.endsWith("SablePortalRemovalMixin"))
+				MixinService.getService().getBytecodeProvider().getClassNode("qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver");
 			MixinService.getService().getBytecodeProvider().getClassNode(targetClassName);
 			return true;
 		} catch (ClassNotFoundException | java.io.IOException absent) {

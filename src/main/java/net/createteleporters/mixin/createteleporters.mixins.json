@@ -16,7 +16,11 @@
     "PortalTrainMixin",
     "PortalControlsContextAccessor",
     "ElectroEnergeticsPortalMixin",
-    "ThreadedTrainPortalsMixin"
+    "ThreadedTrainPortalsMixin",
+    "SablePortalAssemblyMixin",
+    "SablePortalRemovalMixin",
+    "AeronauticsMountedPortalMixin",
+    "AeronauticsPortalCarrierMixin"
   ],
   "client": [
     "PortalCubeParticleMixin",

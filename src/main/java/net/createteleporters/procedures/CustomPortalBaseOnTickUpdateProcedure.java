@@ -52,10 +52,15 @@ import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
 public class CustomPortalBaseOnTickUpdateProcedure {
 
 	public static String execute(LevelAccessor world, double x, double y, double z) {
-		
+		if (world instanceof ServerLevel level && net.createteleporters.integration.AeronauticsPortalIntegration.isForkLoaded())
+			net.createteleporters.integration.PortalLinkRelocations.get(level.getServer()).applyLoaded(level.getServer());
 		ScalablePortalCheckerProcedure.execute(world, x, y, z);
 		BlockPos basePos = BlockPos.containing(x, y, z);
 		CustomPortalTeleportMode.getOrMigrate(world, basePos);
+		if (net.createteleporters.integration.AeronauticsPortalIntegration.waitingForCarrier(world, basePos)) {
+			setPortalVisualActive(world, basePos, false);
+			return "Waiting for Sable Carrier";
+		}
 		ensurePortalChunksLoaded(world, basePos);
 
 		if (getBlockNBTLogic(world, basePos, "portalActive")) {
@@ -151,6 +156,11 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 							net.createteleporters.CreateteleportersMod.LOGGER.info("IP portal creation result: {}", created);
 							if (created && be != null) {
 								ipPortalActive = true;
+							}
+							if (!created) {
+								setPortalVisualActive(world, basePos, false);
+								String error = be == null ? "" : be.getPersistentData().getString("immersivePortalError");
+								return error.isEmpty() ? "Waiting for Immersive Portal Setup" : error;
 							}
 						} else {
 							ipPortalActive = true;
@@ -626,6 +636,7 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 	}
 
 	private static void forceChunkSquare(ServerLevel level, BlockPos centerPos, boolean force) {
+		if (net.createteleporters.integration.AeronauticsPortalIntegration.isStoragePosition(level, centerPos)) return;
 		ChunkPos centerChunk = new ChunkPos(centerPos);
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {

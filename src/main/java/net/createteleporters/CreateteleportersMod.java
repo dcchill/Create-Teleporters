@@ -104,6 +104,16 @@ public class CreateteleportersMod {
 	}
 
 	@SubscribeEvent
+	public void prepareMountedPortals(ServerTickEvent.Pre event) {
+		net.createteleporters.integration.AeronauticsPortalIntegration.tick(event.getServer());
+	}
+
+	@SubscribeEvent
+	public void trackMountedPortal(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+		net.createteleporters.integration.AeronauticsPortalIntegration.track(event.getEntity());
+	}
+
+	@SubscribeEvent
 	public void tick(ServerTickEvent.Post event) {
 		List<Tuple<Runnable, Integer>> actions = new ArrayList<>();
 		workQueue.forEach(work -> {
@@ -117,6 +127,7 @@ public class CreateteleportersMod {
 
 	@SubscribeEvent
 	public void serverStopping(ServerStoppingEvent event) {
+		net.createteleporters.integration.AeronauticsPortalIntegration.stop();
 		Create.RAILWAYS.trains.values().forEach(train -> train.carriages.forEach(carriage ->
 			carriage.forEachPresentEntity(entity -> {
 				if (!(entity instanceof CarriageContraptionEntity carriageEntity)) return;
