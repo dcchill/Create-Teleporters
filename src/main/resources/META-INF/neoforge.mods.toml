@@ -4,7 +4,7 @@ license="Not specified"
 
 [[mods]]
 modId="createteleporters"
-version="3.0.1b"
+version="3.0.3"
 displayName="Create Teleporters Remastered"
 displayURL="https://www.curseforge.com/members/chilllliii/projects"
 logoFile="logo.png"
@@ -39,6 +39,15 @@ authors="Dcchill"
     modId="immersive_portals_revamped"
     type="optional"
     versionRange="[3.0.0-beta,)"
+    ordering="NONE"
+    side="BOTH"
+
+# Immersive Portals Revamped 2.x and older register as ip_aeronautics, whose API this version no longer uses.
+[[dependencies.createteleporters]]
+    modId="ip_aeronautics"
+    type="incompatible"
+    reason="This version of Create Teleporters needs Immersive Portals Revamped 3.0 or newer. Update Immersive Portals Revamped, or use Create Teleporters 3.0.2."
+    versionRange="*"
     ordering="NONE"
     side="BOTH"
 
