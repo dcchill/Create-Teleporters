@@ -52,7 +52,7 @@ import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
 public class CustomPortalBaseOnTickUpdateProcedure {
 
 	public static String execute(LevelAccessor world, double x, double y, double z) {
-		if (world instanceof ServerLevel level && net.createteleporters.integration.AeronauticsPortalIntegration.isForkLoaded())
+		if (world instanceof ServerLevel level && net.createteleporters.integration.AeronauticsPortalIntegration.isRevampedLoaded())
 			net.createteleporters.integration.PortalLinkRelocations.get(level.getServer()).applyLoaded(level.getServer());
 		ScalablePortalCheckerProcedure.execute(world, x, y, z);
 		BlockPos basePos = BlockPos.containing(x, y, z);
