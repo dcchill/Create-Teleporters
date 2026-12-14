@@ -67,7 +67,7 @@ public final class PortalLinkRelocations extends SavedData {
     }
 
     public static void beforeMove(ServerLevel level, Object transform, Iterable<BlockPos> positions) {
-        if (!AeronauticsPortalIntegration.isForkLoaded()) return;
+        if (!AeronauticsPortalIntegration.isRevampedLoaded()) return;
         try {
             List<Move> moves = new ArrayList<>();
             ServerLevel destination = (ServerLevel) transform.getClass().getMethod("getLevel").invoke(transform);

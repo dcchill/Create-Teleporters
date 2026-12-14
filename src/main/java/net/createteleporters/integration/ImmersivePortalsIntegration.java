@@ -34,7 +34,7 @@ public class ImmersivePortalsIntegration {
 
     public static boolean isImmersivePortalsLoaded() {
         if (isImmersivePortalsLoaded == null) {
-            isImmersivePortalsLoaded = ModList.get().isLoaded("ip_aeronautics") || ModList.get().isLoaded("immersive_portals") ||
+            isImmersivePortalsLoaded = ModList.get().isLoaded("immersive_portals_revamped") || ModList.get().isLoaded("immersive_portals") ||
                 ModList.get().isLoaded("immersive_portals_core") ||
                 ModList.get().isLoaded("immersiveportals") || ModList.get().isLoaded("immersive-portals");
             CreateteleportersMod.LOGGER.info("Immersive Portals loaded: {}", isImmersivePortalsLoaded);

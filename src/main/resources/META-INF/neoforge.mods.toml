@@ -35,6 +35,13 @@ authors="Dcchill"
     ordering="AFTER"
     side="BOTH"
 
+[[dependencies.createteleporters]]
+    modId="immersive_portals_revamped"
+    type="optional"
+    versionRange="[3.0.0-beta,)"
+    ordering="NONE"
+    side="BOTH"
+
 
 
 

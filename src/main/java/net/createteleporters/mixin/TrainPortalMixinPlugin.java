@@ -2,6 +2,7 @@ package net.createteleporters.mixin;
 
 import java.util.List;
 import java.util.Set;
+import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -12,8 +13,9 @@ public final class TrainPortalMixinPlugin implements IMixinConfigPlugin {
 	public String getRefMapperConfig() { return null; }
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
 		try {
-			if (mixinClassName.endsWith("SablePortalAssemblyMixin") || mixinClassName.endsWith("SablePortalRemovalMixin"))
-				MixinService.getService().getBytecodeProvider().getClassNode("qouteall.imm_ptl.core.compat.ship_portals.IPShipPortalDriver");
+			if ((mixinClassName.endsWith("SablePortalAssemblyMixin") || mixinClassName.endsWith("SablePortalRemovalMixin"))
+					&& LoadingModList.get().getModFileById("immersive_portals_revamped") == null)
+				return false;
 			MixinService.getService().getBytecodeProvider().getClassNode(targetClassName);
 			return true;
 		} catch (ClassNotFoundException | java.io.IOException absent) {
