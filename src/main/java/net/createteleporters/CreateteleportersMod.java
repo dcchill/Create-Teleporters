@@ -62,6 +62,8 @@ public class CreateteleportersMod {
 		CreateteleportersModBlockEntities.REGISTRY.register(modEventBus);
 		CustomPortalDisplaySources.register(modEventBus);
 		CreateteleportersModItems.REGISTRY.register(modEventBus);
+		net.createteleporters.rift.RiftEntity.TYPES.register(modEventBus);
+		net.createteleporters.init.RiftSounds.SOUNDS.register(modEventBus);
 
 		CreateteleportersModTabs.REGISTRY.register(modEventBus);
 		CreateteleportersModVariables.ATTACHMENT_TYPES.register(modEventBus);
@@ -92,6 +94,7 @@ public class CreateteleportersMod {
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private void registerNetworking(final RegisterPayloadHandlersEvent event) {
 		final PayloadRegistrar registrar = event.registrar(MODID);
+		net.createteleporters.network.WarpPackets.register(registrar);
 		MESSAGES.forEach((id, networkMessage) -> registrar.playBidirectional(id, ((NetworkMessage) networkMessage).reader(), ((NetworkMessage) networkMessage).handler()));
 		networkingRegistered = true;
 	}

@@ -1,0 +1,56 @@
+{
+  "rift_charge": {
+    "subtitle": "subtitles.createteleporters.rift_charge",
+    "sounds": [
+      {
+        "name": "createteleporters:rift/charge",
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "rift_fracture": {
+    "subtitle": "subtitles.createteleporters.rift_fracture",
+    "sounds": [
+      {
+        "name": "createteleporters:rift/fracture",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "rift_hum": {
+    "subtitle": "subtitles.createteleporters.rift_hum",
+    "sounds": [
+      {
+        "name": "createteleporters:rift/hum",
+        "attenuation_distance": 15
+      }
+    ]
+  },
+  "rift_warning": {
+    "subtitle": "subtitles.createteleporters.rift_warning",
+    "sounds": [
+      {
+        "name": "createteleporters:rift/warning",
+        "attenuation_distance": 19
+      }
+    ]
+  },
+  "rift_close": {
+    "subtitle": "subtitles.createteleporters.rift_close",
+    "sounds": [
+      {
+        "name": "createteleporters:rift/close",
+        "attenuation_distance": 21
+      }
+    ]
+  },
+  "rift_cancel": {
+    "subtitle": "subtitles.createteleporters.rift_cancel",
+    "sounds": [
+      {
+        "name": "createteleporters:rift/cancel",
+        "attenuation_distance": 16
+      }
+    ]
+  }
+}

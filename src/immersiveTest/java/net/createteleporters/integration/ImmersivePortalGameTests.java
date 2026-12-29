@@ -41,7 +41,7 @@ public final class ImmersivePortalGameTests {
     public static List<TestFunction> tests() {
         if (!ImmersivePortalsIntegration.isImmersivePortalsLoaded()) return List.of();
         return List.of(new TestFunction("immersive", "createteleporters.immersiveportalregressions",
-            "createteleporters:train_test", 1800, 0, true, ImmersivePortalGameTests::start));
+            "createteleporters:train_test", 20000, 0, true, ImmersivePortalGameTests::start));
     }
 
     @BeforeBatch(batch = "immersive")
@@ -54,7 +54,21 @@ public final class ImmersivePortalGameTests {
         tickets(helper.getLevel(), BASE.offset(24, 9, 24), true);
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         tickets(nether, BASE.offset(24, 9, 24), true);
-        helper.runAfterDelay(20, () -> rotationCase(helper, 0));
+        // A fast headless server can advance dozens of ticks before the entity sections arrive.
+        helper.startSequence().thenWaitUntil(() -> {
+            var target = BASE.offset(24, 9, 24);
+            helper.assertTrue(ready(helper.getLevel(), BASE) && ready(helper.getLevel(), target)
+                && ready(nether, target), "Waiting for the portal fixtures' chunks and entity sections");
+        }).thenExecute(() -> rotationCase(helper, 0));
+    }
+
+    private static boolean ready(ServerLevel level, BlockPos base) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            var pos = base.offset(16 * dx, 0, 16 * dz);
+            if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null
+                    || !ImmersivePortalsIntegration.controllerLoaded(level, pos)) return false;
+        }
+        return true;
     }
 
     private static void rotationCase(GameTestHelper helper, int index) {
@@ -181,11 +195,14 @@ public final class ImmersivePortalGameTests {
 
     private static void verify(Frame source, Frame target) throws Exception {
         String id = id(source);
-        check(!id.isEmpty() && id.equals(id(target)), "Pair must share ownership");
+        check(!id.isEmpty() && id.equals(id(target)), "Pair must share ownership (" + source.base
+            + " " + data(source).getString("immersivePortalError") + ", " + target.base + " "
+            + data(target).getString("immersivePortalError") + ")");
         check(owned(source).size() == 4, "Both controller ticks must produce exactly four entities");
         for (Frame from : List.of(source, target)) {
             Frame to = from == source ? target : source;
-            check(data(from).getBoolean("immersivePortalCreated") && data(from).getInt("immersivePortalCompatVersion") == 2, "Both controllers marked version 2");
+            check(data(from).getBoolean("immersivePortalCreated") && data(from).getInt("immersivePortalCompatVersion")
+                == ImmersivePortalsIntegration.COMPAT_VERSION, "Both controllers marked with the current compatibility version");
             List<Entity> portals = portalsAt(from);
             check(portals.size() == 2, "Exactly two faces at each center");
             check(vector(portals.get(0), "getNormal").add(vector(portals.get(1), "getNormal")).lengthSqr() < 1e-6, "Faces must have opposite normals");

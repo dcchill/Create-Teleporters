@@ -2,99 +2,124 @@ package net.createteleporters.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.createteleporters.CreateteleportersMod;
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
 import net.createteleporters.init.CreateteleportersModBlocks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Block;
-import org.joml.Vector3f;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
 
 final class LiquidPortalMesh {
-	private LiquidPortalMesh() {
+	private static final ResourceLocation FALLBACK = ResourceLocation.fromNamespaceAndPath(
+		CreateteleportersMod.MODID, "block/p_portal");
+	private static final int MAX_SIZE = 21;
+	private static final int MAX_DENSITY = 4;
+	private final PortalLiquidSurface waves = new PortalLiquidSurface();
+	private final int[] coverage = new int[MAX_SIZE];
+	private final float[] rowA = new float[MAX_SIZE * MAX_DENSITY + 1];
+	private final float[] rowB = new float[MAX_SIZE * MAX_DENSITY + 1];
+	private final GalaxyProjection galaxy = new GalaxyProjection();
+	private float centerX, centerY, face;
+	private int tint;
+
+	// One bit per portal block. Don't draw over missing blocks or another controller's surface.
+	private boolean complete(CustomPortalBaseBlockEntity controller, int min, int width, int height, boolean northSouth) {
+		var level = controller.getLevel();
+		BlockPos base = controller.getBlockPos();
+		var pos = new BlockPos.MutableBlockPos();
+		int full = (1 << width) - 1;
+		boolean complete = true;
+		for (int y = 0; y < height; ++y) {
+			int mask = 0;
+			for (int x = 0; x < width; ++x) {
+				int h = min + x;
+				pos.setWithOffset(base, northSouth ? h : 0, y + 1, northSouth ? 0 : h);
+				if (level.getBlockState(pos).is(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get())
+						&& base.equals(CustomPortalSurfaceClient.owner(level, pos)))
+					mask |= 1 << x;
+			}
+			coverage[y] = mask;
+			complete &= mask == full;
+		}
+		return complete;
 	}
 
-	static void render(CustomPortalBaseBlockEntity controller, PoseStack.Pose pose, MultiBufferSource buffers, float partialTick) {
-		var level = controller.getLevel();
-		var data = controller.getPersistentData();
-		if (!CustomPortalSurfaceClient.isEnabled() || data.getBoolean("immersivePortalCreated")) return;
-		int min = data.getInt("portalMinExtent") + 1;
-		int max = data.getInt("portalMaxExtent");
-		int top = data.getInt("portalHeight");
-		if (max <= min || max - min > 21 || top <= 1 || top > 22) return;
-		boolean northSouth = "north".equals(data.getString("rotation")) || "south".equals(data.getString("rotation"));
-		int horizontalDensity = Math.max(1, Math.min(6, 96 / (max - min)));
-		int verticalDensity = Math.max(1, Math.min(6, 96 / (top - 1)));
-		float time = (level.getGameTime() + partialTick) * 0.045f;
-		float age = data.contains("portalRippleTime") ? level.getGameTime() - data.getLong("portalRippleTime") + partialTick : PortalLiquidSurface.RIPPLE_TICKS;
-		float openingAge = data.contains("portalOpeningTime") ? level.getGameTime() - data.getLong("portalOpeningTime") + partialTick : PortalLiquidSurface.OPENING_TICKS;
-		var trainEvents = data.getList("portalTrainRipples", net.minecraft.nbt.Tag.TAG_COMPOUND);
-		float[][] trainRipples = new float[0][];
-		if (!trainEvents.isEmpty() && level.getGameTime() - trainEvents.getCompound(trainEvents.size() - 1).getLong("Time") < PortalLiquidSurface.OPENING_TICKS) {
-			trainRipples = new float[Math.min(8, trainEvents.size())][3];
-			for (int i = 0; i < trainRipples.length; i++) {
-				var ripple = trainEvents.getCompound(trainEvents.size() - trainRipples.length + i);
-				trainRipples[i][0] = ripple.getFloat("Horizontal");
-				trainRipples[i][1] = ripple.getFloat("Y");
-				trainRipples[i][2] = level.getGameTime() - ripple.getLong("Time") + partialTick;
-			}
+	void render(CustomPortalBaseBlockEntity controller, PoseStack.Pose pose, MultiBufferSource buffers,
+			float partialTick, int min, int width, int height, boolean northSouth, int dye,
+			float eyeX, float eyeY, float cameraDepth, double distance) {
+		long now = controller.getLevel().getGameTime();
+		boolean full = complete(controller, min, width, height, northSouth);
+		boolean ripple = distance < 48 && waves.update(controller.getPersistentData(), now, partialTick, min, width, height);
+		RenderType material = RiftRenderer.portalSurface();
+		TextureAtlasSprite sprite = material == RenderType.translucentMovingBlock()
+			? Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(FALLBACK) : null;
+		VertexConsumer out = buffers.getBuffer(material);
+		tint = 0xf6000000 | (dye & 0xffffff);
+		centerX = width * .5f;
+		centerY = height * .5f;
+		face = Mth.clamp(cameraDepth, -1, 1);
+		galaxy.update(eyeX, eyeY, cameraDepth, Math.max(width, height), now, partialTick);
+
+		// The shader scrolls both layers across one double-sided quad between crossings.
+		if (full && !ripple && sprite == null) {
+			vertex(out, pose, 0, 0, 0);
+			vertex(out, pose, width, 0, 0);
+			vertex(out, pose, width, height, 0);
+			vertex(out, pose, 0, height, 0);
+			return;
 		}
-		float rippleH = data.getFloat("portalRippleHorizontal");
-		float rippleY = data.getFloat("portalRippleY");
-		Minecraft minecraft = Minecraft.getInstance();
-		VertexConsumer consumer = null;
-		for (int h = min; h < max; h++) for (int y = 1; y < top; y++) {
-			BlockPos pos = northSouth ? controller.getBlockPos().offset(h, y, 0) : controller.getBlockPos().offset(0, y, h);
-			if (!controller.getBlockPos().equals(CustomPortalSurfaceClient.owner(level, pos))) continue;
-			var state = level.getBlockState(pos);
-			if (!state.is(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get())
-					|| !(minecraft.getBlockRenderer().getBlockModel(state) instanceof LiquidPortalModel model)) continue;
-			if (consumer == null) consumer = buffers.getBuffer(RenderType.translucentMovingBlock());
-			for (LiquidPortalModel.Face face : model.faces(state)) {
-				if (face.cullFace() != null && !Block.shouldRenderFace(state, level, pos, face.cullFace(), pos.relative(face.cullFace()))) continue;
-				int tint = face.quad().isTinted() ? minecraft.getBlockColors().getColor(state, level, pos, face.quad().getTintIndex()) : 0xFFFFFF;
-				float[][] original = face.vertices();
-				float[] sCuts = cuts(original[0], original[1], h, y, northSouth, horizontalDensity, verticalDensity);
-				float[] tCuts = cuts(original[0], original[3], h, y, northSouth, horizontalDensity, verticalDensity);
-				float[][] corners = new float[4][9];
-				Vector3f normal = new Vector3f();
-				Vector3f edge = new Vector3f();
-				for (int s = 0; s < sCuts.length - 1; s++) for (int t = 0; t < tCuts.length - 1; t++) {
-					point(corners[0], original, sCuts[s], tCuts[t], h, y, northSouth, min, max, top, time, rippleH, rippleY, age, openingAge, trainRipples);
-					point(corners[1], original, sCuts[s + 1], tCuts[t], h, y, northSouth, min, max, top, time, rippleH, rippleY, age, openingAge, trainRipples);
-					point(corners[2], original, sCuts[s + 1], tCuts[t + 1], h, y, northSouth, min, max, top, time, rippleH, rippleY, age, openingAge, trainRipples);
-					point(corners[3], original, sCuts[s], tCuts[t + 1], h, y, northSouth, min, max, top, time, rippleH, rippleY, age, openingAge, trainRipples);
-					normal.set(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1], corners[1][2] - corners[0][2]);
-					edge.set(corners[2][0] - corners[0][0], corners[2][1] - corners[0][1], corners[2][2] - corners[0][2]);
-					normal.cross(edge);
-					if (normal.lengthSquared() < 1e-12f) continue;
-					normal.normalize();
-					float shade = level.getShade(normal.x, normal.y, normal.z, face.quad().isShade());
-					for (float[] corner : corners) consumer.addVertex(pose, corner[0], corner[1], corner[2])
-						.setColor((int) (corner[5] * (tint >> 16 & 255) / 255 * shade), (int) (corner[6] * (tint >> 8 & 255) / 255 * shade), (int) (corner[7] * (tint & 255) / 255 * shade), (int) corner[8])
-						.setUv(corner[3], corner[4]).setLight(LightTexture.FULL_BRIGHT)
-						.setNormal(pose, normal.x, normal.y, normal.z);
+
+		int density = ripple ? Math.min(distance < 24 ? MAX_DENSITY : 2, 42 / Math.max(width, height)) : 1;
+		int columns = width * density, rows = height * density;
+		float[] lower = rowA, upper = rowB;
+		java.util.Arrays.fill(lower, 0);
+		for (int j = 0; j < rows; j++) {
+			float y0 = (float) j / density, y1 = (float) (j + 1) / density;
+			// Keep the outside edge attached to the frame. Reuse each sampled row above it.
+			upper[0] = upper[columns] = 0;
+			for (int i = 1; i < columns; ++i)
+				upper[i] = ripple && j + 1 < rows ? waves.displacement((float) i / density, y1) : 0;
+			int mask = coverage[j / density];
+			for (int i = 0; i < columns; i++) {
+				if ((mask & (1 << (i / density))) == 0) continue;
+				float x0 = (float) i / density, x1 = (float) (i + 1) / density;
+				if (sprite == null) {
+					vertex(out, pose, x0, y0, lower[i]);
+					vertex(out, pose, x1, y0, lower[i + 1]);
+					vertex(out, pose, x1, y1, upper[i + 1]);
+					vertex(out, pose, x0, y1, upper[i]);
+				} else {
+					float u0 = sprite.getU(x0 - i / density), u1 = sprite.getU(x1 - i / density);
+					float v0 = sprite.getV(1 - y0 + j / density), v1 = sprite.getV(1 - y1 + j / density);
+					// The vanilla moving-block material culls back faces.
+					float[] first = face < 0 ? upper : lower, second = face < 0 ? lower : upper;
+					float ya = face < 0 ? y1 : y0, yb = face < 0 ? y0 : y1;
+					float va = face < 0 ? v1 : v0, vb = face < 0 ? v0 : v1;
+					fallback(out, pose, x0, ya, first[i], u0, va);
+					fallback(out, pose, x1, ya, first[i + 1], u1, va);
+					fallback(out, pose, x1, yb, second[i + 1], u1, vb);
+					fallback(out, pose, x0, yb, second[i], u0, vb);
 				}
 			}
+			float[] swap = lower;
+			lower = upper;
+			upper = swap;
 		}
 	}
 
-	private static float[] cuts(float[] a, float[] b, int h, int y, boolean northSouth, int horizontalDensity, int verticalDensity) {
-		int axis = 0;
-		for (int i = 1; i < 3; i++) if (Math.abs(b[i] - a[i]) > Math.abs(b[axis] - a[axis])) axis = i;
-		float offset = axis == 1 ? y : axis == (northSouth ? 0 : 2) ? h : 0;
-		return PortalLiquidSurface.cuts(a[axis] + offset, b[axis] + offset, axis == 1 ? verticalDensity : horizontalDensity);
+	private void vertex(VertexConsumer out, PoseStack.Pose pose, float x, float y, float lift) {
+		galaxy.apply(out.addVertex(pose, x, y, face * lift).setColor(tint),
+			x - centerX + lift * .46f, y - centerY - lift * .32f);
 	}
 
-	static void point(float[] result, float[][] original, float s, float t, int h, int y, boolean northSouth,
-			float min, float max, float top, float time, float rippleH, float rippleY, float age, float openingAge, float[][] trainRipples) {
-		for (int i = 0; i < result.length; i++) result[i] = PortalLiquidSurface.interpolate(original[0][i], original[1][i], original[2][i], original[3][i], s, t);
-		int horizontalAxis = northSouth ? 0 : 2;
-		int depthAxis = northSouth ? 2 : 0;
-		result[horizontalAxis] += h;
-		result[1] += y;
-		result[depthAxis] = PortalLiquidSurface.surfaceDepth(result[depthAxis], result[horizontalAxis], result[1], min, max, top, time, rippleH, rippleY, age, openingAge, trainRipples);
+	private void fallback(VertexConsumer out, PoseStack.Pose pose, float x, float y, float lift, float u, float v) {
+		out.addVertex(pose, x, y, face * lift).setColor(tint).setUv(u, v)
+			.setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0, 0, face < 0 ? -1 : 1);
 	}
 }

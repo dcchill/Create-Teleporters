@@ -1,0 +1,38 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": { "item": "createteleporters:quantum_casing" },
+  "transitional_item": { "id": "createteleporters:incomplete_rift_warp_drive" },
+  "loops": 2,
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        { "item": "createteleporters:incomplete_rift_warp_drive" },
+        { "item": "createteleporters:quantum_mechanism" }
+      ],
+      "results": [{ "id": "createteleporters:incomplete_rift_warp_drive" }]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        { "item": "createteleporters:incomplete_rift_warp_drive" },
+        { "item": "create:precision_mechanism" }
+      ],
+      "results": [{ "id": "createteleporters:incomplete_rift_warp_drive" }]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        { "item": "createteleporters:incomplete_rift_warp_drive" },
+        { "item": "minecraft:amethyst_shard" }
+      ],
+      "results": [{ "id": "createteleporters:incomplete_rift_warp_drive" }]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [{ "item": "createteleporters:incomplete_rift_warp_drive" }],
+      "results": [{ "id": "createteleporters:incomplete_rift_warp_drive" }]
+    }
+  ],
+  "results": [{ "id": "createteleporters:rift_warp_drive" }]
+}

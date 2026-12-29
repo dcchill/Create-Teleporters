@@ -6,6 +6,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.item.ItemStack;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.trains.track.TrackBlock;
+import com.simibubi.create.content.trains.track.TrackShape;
+import net.createteleporters.init.CreateteleportersModBlocks;
 import net.minecraft.world.level.block.Blocks;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
@@ -27,6 +31,40 @@ public class CreateTeleportersPonderScenes {
 
 	public static void customPortalPage3(SceneBuilder scene, SceneBuildingUtil util) {
 		renderPortalActivationAndLinking(scene, util);
+	}
+
+	public static void riftWarpDrive(SceneBuilder scene, SceneBuildingUtil util) {
+		var builder = new CreateSceneBuilder(scene);
+		builder.title("rift_warp_drive", "Warping a train");
+		builder.configureBasePlate(0, 0, 5);
+		builder.world().showSection(util.select().layer(0), Direction.UP);
+		for (int x = 0; x < 5; x++) {
+			builder.world().setBlock(util.grid().at(x, 1, 2), AllBlocks.TRACK.getDefaultState()
+				.setValue(TrackBlock.SHAPE,
+					TrackShape.XO), false);
+			builder.world().setBlock(util.grid().at(x, 2, 2), x == 1 || x == 3
+				? AllBlocks.SMALL_BOGEY.getDefaultState() : AllBlocks.ANDESITE_CASING.getDefaultState(), false);
+		}
+		builder.world().setBlock(util.grid().at(2, 3, 2), CreateteleportersModBlocks.RIFT_WARP_DRIVE.get().defaultBlockState(), false);
+		builder.world().setBlock(util.grid().at(3, 3, 2), AllBlocks.FLUID_TANK.getDefaultState(), false);
+		builder.world().setBlock(util.grid().at(0, 3, 2), AllBlocks.TRAIN_CONTROLS.getDefaultState(), false);
+		builder.world().showSection(util.select().fromTo(0, 1, 2, 4, 3, 2), Direction.DOWN);
+		builder.idle(20);
+		Vec3 drive = new Vec3(2.5, 3.5, 2.5);
+		builder.overlay().showText(75).text("Attach a Rift Warp Drive to any carriage before assembly.")
+			.attachKeyFrame().pointAt(drive).placeNearTarget();
+		builder.idle(85);
+		builder.overlay().showText(80).text("Fill onboard tanks with Telejuice. Every carriage contributes to the cost.")
+			.attachKeyFrame().pointAt(drive.add(1, 0, 0)).placeNearTarget();
+		builder.idle(90);
+		builder.overlay().showText(90).text("Reach maximum speed. Steer to select the next station and watch the speed bar sparkle.")
+			.attachKeyFrame().pointAt(drive.add(-2, 0, 0)).placeNearTarget();
+		builder.idle(100);
+		builder.overlay().showText(90).text("Press Warp Train once. With room to land, the train jumps and brakes into the station.")
+			.attachKeyFrame().pointAt(drive).placeNearTarget();
+		builder.idle(25);
+		PonderTeleportEffects.flash(builder, drive);
+		builder.idle(75);
 	}
 
 	private static void renderPortalControllerSetup(SceneBuilder scene, SceneBuildingUtil util) {

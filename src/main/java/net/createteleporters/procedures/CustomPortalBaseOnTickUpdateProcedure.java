@@ -1,7 +1,5 @@
 package net.createteleporters.procedures;
 
-import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
-
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.common.extensions.ILevelExtension;
@@ -9,7 +7,6 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.Block;
@@ -21,29 +18,23 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.CommandSource;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.scores.Team;
-import net.minecraft.world.scores.Scoreboard;
 
 import net.createteleporters.configuration.CTPConfigConfiguration;
 import net.createteleporters.init.CreateteleportersModBlocks;
 import net.createteleporters.integration.ImmersivePortalsIntegration;
 import net.createteleporters.integration.SableAeronauticsIntegration;
+import net.createteleporters.util.CustomPortalArrival;
 import net.createteleporters.util.CustomPortalTeleportMode;
 import net.createteleporters.block.QuantumPortalBlockBlock;
 import net.createteleporters.network.CustomPortalEffectPayload;
@@ -250,22 +241,13 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 				
 				
 				if (ipPortalActive) {
-					
-					for (Entity entityiterator : portalEntities) {
-						CompoundTag entityData = entityiterator.getPersistentData();
-						if (entityData.contains("PortalTeleportCooldown")) {
-							int cooldown = entityData.getInt("PortalTeleportCooldown");
-							if (cooldown > 0) {
-								entityData.putInt("PortalTeleportCooldown", cooldown - 1);
-							}
-						}
-					}
+					for (Entity traveler : portalEntities) CustomPortalArrival.onCooldown(traveler);
 					return "Portal Ready (IP)";
 				}
 
 				
 				for (Entity entityiterator : portalEntities) {
-					if (shouldIgnorePortalTeleport(entityiterator)) {
+					if (CustomPortalArrival.excluded(entityiterator)) {
 						if (entityiterator instanceof net.minecraft.server.level.ServerPlayer player
 								&& entityiterator.getPersistentData().contains("TeleportCharge"))
 							PacketDistributor.sendToPlayer(player,
@@ -277,15 +259,8 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 
 					
 					CompoundTag entityData = entityiterator.getPersistentData();
-					if (entityData.contains("PortalTeleportCooldown")) {
-						int cooldown = entityData.getInt("PortalTeleportCooldown");
-						if (cooldown > 0) {
-							entityData.putInt("PortalTeleportCooldown", cooldown - 1);
-							continue; 
-						}
-					}
+					if (CustomPortalArrival.onCooldown(entityiterator)) continue;
 
-					
 					int chargeTime = entityData.contains("TeleportCharge") ? entityData.getInt("TeleportCharge") : 0;
 					
 					
@@ -310,82 +285,16 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 							
 							if (chargeTime <= 0) {
 								
-								String playerTeamName = null;
-								if (entityiterator instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-									Scoreboard scoreboard = serverPlayer.getScoreboard();
-									Team playerTeam = scoreboard.getPlayerTeam(serverPlayer.getScoreboardName());
-									if (playerTeam != null) {
-										playerTeamName = playerTeam.getName();
-									}
+								ResourceLocation dimension = ResourceLocation.tryParse(targetDim);
+								if (dimension != null && world instanceof ServerLevel source
+										&& linkedBE instanceof CustomPortalBaseBlockEntity payer) {
+									ServerLevel target = source.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
+									if (target != null)
+										CustomPortalArrival.transfer(entityiterator, payer, target, new Vec3(tx + 0.5, ty + 1, tz + 0.5),
+											(float) yaw, effectColor, coordinateMode ? CustomPortalArrival.Route.COORDINATES : CustomPortalArrival.Route.LINK);
 								}
-
-								ServerLevel arrivalLevel = null;
-								
-								if (world instanceof ServerLevel _level) {
-									ResourceLocation dimLoc = ResourceLocation.tryParse(targetDim);
-									if (dimLoc != null) {
-										ResourceKey<Level> targetDimKey = ResourceKey.create(Registries.DIMENSION, dimLoc);
-										ServerLevel targetLevel = _level.getServer().getLevel(targetDimKey);
-										if (targetLevel != null) {
-											
-												SableAeronauticsIntegration.teleportEntity(entityiterator, targetLevel, tx + 0.5, ty + 1, tz + 0.5, (float) yaw);
-												arrivalLevel = entityiterator.level() == targetLevel ? targetLevel : null;
-										} else {
-											
-											_level.getServer().getCommands().performPrefixedCommand(
-												new CommandSourceStack(CommandSource.NULL, new Vec3(x, y, z), Vec2.ZERO, _level, 4, "", Component.literal(""), _level.getServer(), null),
-												"execute in " + targetDim + " run tp " + entityiterator.getStringUUID() + " " + (tx + 0.5) + " " + (ty + 1) + " " + (tz + 0.5));
-										}
-									} else {
-												SableAeronauticsIntegration.teleportEntity(entityiterator, _level, tx + 0.5, ty + 1, tz + 0.5, (float) yaw);
-												arrivalLevel = entityiterator.level() == _level ? _level : null;
-									}
-								}
-								if (arrivalLevel == null) {
-									entityData.remove("TeleportCharge");
-									entityData.remove("TeleportChargeDuration");
-									continue;
-								}
-								drainTelejuice(world, basePos, 4);
-								{
-									Entity _ent = entityiterator;
-									_ent.setYRot((float) yaw);
-									_ent.setXRot(0);
-									_ent.setYBodyRot(_ent.getYRot());
-									_ent.setYHeadRot(_ent.getYRot());
-									_ent.yRotO = _ent.getYRot();
-									_ent.xRotO = _ent.getXRot();
-									if (_ent instanceof LivingEntity _entity) {
-										_entity.yBodyRotO = _entity.getYRot();
-										_entity.yHeadRotO = _entity.getYRot();
-									}
-								}
-
-								
-								entityiterator.getPersistentData().putInt("PortalTeleportCooldown", 20);
-								entityData.remove("TeleportCharge"); 
+								entityData.remove("TeleportCharge");
 								entityData.remove("TeleportChargeDuration");
-
-								if (entityiterator instanceof net.minecraft.server.level.ServerPlayer player)
-									PacketDistributor.sendToPlayer(player,
-										new CustomPortalEffectPayload(CustomPortalEffectPayload.ARRIVAL, effectColor, 15));
-
-								
-								if (playerTeamName != null && entityiterator instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-									Scoreboard scoreboard = serverPlayer.getScoreboard();
-									
-									net.minecraft.world.scores.PlayerTeam playerTeam = scoreboard.getPlayerTeam(playerTeamName);
-									if (playerTeam != null) {
-										scoreboard.addPlayerToTeam(serverPlayer.getScoreboardName(), playerTeam);
-									}
-								}
-
-								if (world instanceof ServerLevel sourceLevel)
-									sourceLevel.playSound(null, BlockPos.containing(x, y + 1, z),
-										net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 0.2f, 1.5f);
-								if (arrivalLevel != null)
-									arrivalLevel.playSound(null, BlockPos.containing(tx, ty, tz),
-										net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 0.2f, 1.5f);
 							}
 						}
 					} else {
@@ -666,13 +575,5 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 	private static boolean isInsidePortal(AABB portalArea, AABB entityBounds) {
 		return entityBounds.intersects(portalArea) && entityBounds.minY >= portalArea.minY
 			&& entityBounds.minY < portalArea.maxY;
-	}
-
-	private static boolean shouldIgnorePortalTeleport(Entity entity) {
-		if (entity instanceof CarriageContraptionEntity) {
-			return true;
-		}
-
-		return entity.isPassenger() && entity.getRootVehicle() instanceof CarriageContraptionEntity;
 	}
 }

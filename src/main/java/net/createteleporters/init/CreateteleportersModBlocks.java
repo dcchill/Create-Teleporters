@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.Block;
 
 import net.createteleporters.block.QuantumPortalBlockBlock;
 import net.createteleporters.block.QuantumFluidBlock;
+import net.createteleporters.block.RiftWarpDriveBlock;
 import net.createteleporters.block.QuantumCasingBlock;
 import net.createteleporters.block.PocketdblockBlock;
 import net.createteleporters.block.ItemTPBlock;
@@ -27,6 +28,7 @@ public class CreateteleportersModBlocks {
 	public static final DeferredBlock<Block> TELEPORTER = REGISTRY.register("teleporter", EntityTeleporterBlock::new);
 	public static final DeferredBlock<Block> QUANTUM_FLUID = REGISTRY.register("quantum_fluid", QuantumFluidBlock::new);
 	public static final DeferredBlock<Block> ITEM_TP = REGISTRY.register("item_tp", ItemTPBlock::new);
+	public static final DeferredBlock<Block> RIFT_WARP_DRIVE = REGISTRY.register("rift_warp_drive", RiftWarpDriveBlock::new);
 	public static final DeferredBlock<Block> QUANTUM_CASING = REGISTRY.register("quantum_casing", QuantumCasingBlock::new);
 	public static final DeferredBlock<Block> CUSTOM_PORTAL_BASE = REGISTRY.register("custom_portal_base", CustomPortalBaseBlock::new);
 	public static final DeferredBlock<Block> QUANTUM_PORTAL_BLOCK = REGISTRY.register("quantum_portal_block", QuantumPortalBlockBlock::new);

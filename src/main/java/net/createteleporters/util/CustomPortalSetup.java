@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /** Setup checks that never load destination chunks. */
@@ -21,6 +22,12 @@ public final class CustomPortalSetup {
 		public Component message() {
 			return Component.translatable("gui.createteleporters.custom_teleporter_gui.status_" + name().toLowerCase(java.util.Locale.ROOT));
 		}
+	}
+
+	/** A ticket can exist while its chunk is still loading. Only accept completed chunks here. */
+	public static boolean loaded(LevelAccessor world, BlockPos pos) {
+		return world instanceof ServerLevel level
+			&& level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
 	}
 
 	public static boolean hasLink(CustomPortalBaseBlockEntity base) {

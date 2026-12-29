@@ -44,16 +44,15 @@ public final class PortalCarriageState {
 		}
 		if (survivor == null) return;
 		final Carriage.DimensionalCarriageEntity accessible = survivor;
-
-		
 		for (var dce : entities().values()) if (dce != accessible) dce.updatePassengerLoadout();
-		entities().entrySet().removeIf(entry -> {
-			if (entry.getValue() == accessible) return false;
-			var entity = entry.getValue().entity.get();
+		for (var dce : entities().values()) {
+			if (dce == accessible) continue;
+			var entity = dce.entity.get();
 			if (entity != null) entity.discard();
-			return true;
-		});
-		entities().remove(dimension);
+		}
+		// Drop the survivor's temporary portal-side key as well as the discarded side.
+		// A duplicate entry makes a recovered carriage appear to span two dimensions.
+		entities().clear();
 		entities().put(dimension, accessible);
 		setEntitySide(accessible, dimension);
 		crossing = null;

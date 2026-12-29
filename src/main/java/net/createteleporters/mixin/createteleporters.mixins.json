@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "net.createteleporters.mixin.TrainPortalMixinPlugin",
   "mixins": [
+    "WarpControlsMixin",
     "PortalNodeMixin",
     "PortalEdgeMixin",
     "PortalTrackMixin",
@@ -25,7 +26,9 @@
     "PortalCarriageRenderMixin",
     "PortalCarriageVisualMixin",
     "PortalCouplingMixin",
-    "PortalDriverClientMixin"
+    "PortalDriverClientMixin",
+    "WarpExitClientMixin",
+    "WarpHudMixin"
   ],
   "injectors": {
     "defaultRequire": 1

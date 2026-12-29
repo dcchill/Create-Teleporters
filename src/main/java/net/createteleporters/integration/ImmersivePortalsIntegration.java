@@ -18,10 +18,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -30,6 +31,8 @@ public class ImmersivePortalsIntegration {
     public static final int COMPAT_VERSION = 3;
     private static final String CLUSTER_ID = "immersivePortalClusterId";
     private static final String OWNER_PREFIX = "createteleporters:";
+    private static final ResourceKey<Block> PLACEHOLDER = ResourceKey.create(Registries.BLOCK,
+        ResourceLocation.fromNamespaceAndPath("immersive_portals", "nether_portal_block"));
     private static Boolean isImmersivePortalsLoaded;
 
     public static boolean isImmersivePortalsLoaded() {
@@ -163,6 +166,16 @@ public class ImmersivePortalsIntegration {
             CreateteleportersMod.LOGGER.warn("Could not verify Immersive Portals cluster", failure);
             return false;
         }
+    }
+
+    public static boolean isPlaceholder(BlockState state) {
+        return state.is(PLACEHOLDER);
+    }
+
+    public static boolean immersiveArrival(BlockEntity base) {
+        // A world can retain old compat flags after the optional mod is uninstalled.
+        return isImmersivePortalsLoaded() && (base.getPersistentData().getBoolean("immersivePortalCreated")
+            || base.getPersistentData().contains(CLUSTER_ID));
     }
 
     public static boolean removeImmersivePortal(LevelAccessor world, double x, double y, double z) {

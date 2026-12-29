@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 
 import net.createteleporters.init.CreateteleportersModBlocks;
+import net.createteleporters.util.CustomPortalSetup;
 
 /**
  * Checks for a valid scalable custom portal frame.
@@ -47,7 +48,7 @@ public class ScalablePortalCheckerProcedure {
 		}
 
 		
-		PortalDimensions dims = findValidPortalDimensions(world, BlockPos.containing(x, y, z), isHorizontal);
+		PortalDimensions dims = findValidPortalDimensions(world, BlockPos.containing(x, y, z), isHorizontal, true);
 
 		if (dims != null) {
 			
@@ -59,18 +60,31 @@ public class ScalablePortalCheckerProcedure {
 		}
 	}
 
+	/** Revalidate a cached active frame between controller ticks, without updating it or loading chunks. */
+	public static boolean isCurrentFrame(BlockEntity controller) {
+		if (controller.getLevel() == null) return false;
+		var data = controller.getPersistentData();
+		String rotation = data.getString("rotation");
+		boolean horizontal = "east".equals(rotation) || "west".equals(rotation);
+		if (!horizontal && !"north".equals(rotation) && !"south".equals(rotation)) return false;
+		var dims = findValidPortalDimensions(controller.getLevel(), controller.getBlockPos(), horizontal, false);
+		return dims != null && dims.height == data.getInt("portalHeight")
+			&& dims.minExtent == data.getInt("portalMinExtent") && dims.maxExtent == data.getInt("portalMaxExtent");
+	}
+
 	/**
 	 * Finds valid portal dimensions by scanning the frame structure.
 	 * Structure: qqqqq / q   q / q   q / q   q / qdcdq
 	 * Where q=quantum casing, d=dummy, c=base
 	 */
-	private static PortalDimensions findValidPortalDimensions(LevelAccessor world, BlockPos basePos, boolean horizontal) {
+	private static PortalDimensions findValidPortalDimensions(LevelAccessor world, BlockPos basePos, boolean horizontal, boolean updateError) {
 		
 		BlockPos leftDummyPos = horizontal ? basePos.offset(0, 0, -1) : basePos.offset(-1, 0, 0);
 		BlockPos rightDummyPos = horizontal ? basePos.offset(0, 0, 1) : basePos.offset(1, 0, 0);
 
+		if (!updateError && (!CustomPortalSetup.loaded(world, leftDummyPos) || !CustomPortalSetup.loaded(world, rightDummyPos))) return null;
 		if (!isDummyBlock(world, leftDummyPos) || !isDummyBlock(world, rightDummyPos)) {
-			storeErrorReason(world, basePos, "Incorrect Portal Frame");
+			if (updateError) storeErrorReason(world, basePos, "Incorrect Portal Frame");
 			return null; 
 		}
 
@@ -78,6 +92,7 @@ public class ScalablePortalCheckerProcedure {
 		int minExtent = -1; 
 		for (int i = 2; i <= 23; i++) {
 			BlockPos checkPos = horizontal ? basePos.offset(0, 0, -i) : basePos.offset(-i, 0, 0);
+			if (!updateError && !CustomPortalSetup.loaded(world, checkPos)) return null;
 			if (world.getBlockState(checkPos).getBlock() == CreateteleportersModBlocks.QUANTUM_CASING.get()) {
 				minExtent = -i;
 			} else {
@@ -89,6 +104,7 @@ public class ScalablePortalCheckerProcedure {
 		int maxExtent = 1; 
 		for (int i = 2; i <= 23; i++) {
 			BlockPos checkPos = horizontal ? basePos.offset(0, 0, i) : basePos.offset(i, 0, 0);
+			if (!updateError && !CustomPortalSetup.loaded(world, checkPos)) return null;
 			if (world.getBlockState(checkPos).getBlock() == CreateteleportersModBlocks.QUANTUM_CASING.get()) {
 				maxExtent = i;
 			} else {
@@ -99,7 +115,7 @@ public class ScalablePortalCheckerProcedure {
 		
 		int totalWidth = maxExtent - minExtent + 1;
 		if (totalWidth < 5 || totalWidth > 23) {
-			storeErrorReason(world, basePos, "Incorrect Portal Frame");
+			if (updateError) storeErrorReason(world, basePos, "Incorrect Portal Frame");
 			return null;
 		}
 
@@ -145,7 +161,7 @@ public class ScalablePortalCheckerProcedure {
 					break; 
 				} else {
 					
-					storeErrorReason(world, basePos, "Incorrect Portal Frame");
+					if (updateError) storeErrorReason(world, basePos, "Incorrect Portal Frame");
 					return null;
 				}
 			}
@@ -154,7 +170,7 @@ public class ScalablePortalCheckerProcedure {
 		
 		int actualHeight = maxHeight + 1; 
 		if (actualHeight < 5 || actualHeight > 23) {
-			storeErrorReason(world, basePos, "Incorrect Portal Frame");
+			if (updateError) storeErrorReason(world, basePos, "Incorrect Portal Frame");
 			return null;
 		}
 
@@ -169,7 +185,7 @@ public class ScalablePortalCheckerProcedure {
 				if (!state.isAir() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL.get() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.get()
 						&& state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_ON.get() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_BASE_DUMMY_BLOCK.get()
 						&& state.getBlock() != CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get()) {
-					storeErrorReason(world, basePos, "Incorrect Portal Frame");
+					if (updateError) storeErrorReason(world, basePos, "Incorrect Portal Frame");
 					return null;
 				}
 			}

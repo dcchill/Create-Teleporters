@@ -1,6 +1,7 @@
 package net.createteleporters.mixin;
 
 import net.minecraft.nbt.CompoundTag;
+import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.Train;
@@ -32,6 +33,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PortalCarriageMixin implements PortalCarriage {
 	@Shadow private Map<ResourceKey<Level>, Carriage.DimensionalCarriageEntity> entities;
 	@Shadow public Train train;
+	@Shadow private CompoundTag serialisedEntity;
+	@Unique private CompoundTag ctp$lastSnapshot;
+	@Unique private CarriageContraption ctp$cachedStructure;
+
+	public CarriageContraption ctp$structure(ServerLevel level) {
+		var entity = ((Carriage)(Object)this).anyAvailableEntity();
+		if (entity != null) {
+			ctp$lastSnapshot = null;
+			ctp$cachedStructure = null;
+			return entity.getContraption() instanceof CarriageContraption cc ? cc : null;
+		}
+		if (!serialisedEntity.contains("Contraption")) return null;
+		if (ctp$lastSnapshot != serialisedEntity) {
+			ctp$cachedStructure = new CarriageContraption();
+			ctp$cachedStructure.readNBT(level, serialisedEntity.getCompound("Contraption").copy(), false);
+			ctp$lastSnapshot = serialisedEntity;
+		}
+		return ctp$cachedStructure;
+	}
 	@Shadow private Map<Integer, CompoundTag> serialisedPassengers;
 	public Map<Integer, CompoundTag> ctp$passengers() { return serialisedPassengers; }
 	@Unique private PortalCarriageState ctp$state;

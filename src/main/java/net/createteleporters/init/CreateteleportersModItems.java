@@ -10,6 +10,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
 
+import com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem;
+import net.minecraft.resources.ResourceLocation;
 import net.createteleporters.item.TpLinkItem;
 import net.createteleporters.item.RedstonePearlItem;
 import net.createteleporters.item.QuantumMechanismItem;
@@ -37,6 +39,8 @@ public class CreateteleportersModItems {
 	public static final DeferredItem<Item> CUSTOM_PORTAL_BASE = block(CreateteleportersModBlocks.CUSTOM_PORTAL_BASE);
 	public static final DeferredItem<Item> QUANTUM_PORTAL_BLOCK = block(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK);
 	public static final DeferredItem<Item> POCKET_DIMENSION_REMOTE = REGISTRY.register("pocket_dimension_remote", PocketDimensionRemoteItem::new);
+	public static final DeferredItem<Item> RIFT_WARP_DRIVE = block(CreateteleportersModBlocks.RIFT_WARP_DRIVE);
+	public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_RIFT_WARP_DRIVE = REGISTRY.register("incomplete_rift_warp_drive", () -> new SequencedAssemblyItem(new Item.Properties().stacksTo(1)));
 	public static final DeferredItem<Item> POCKET_D_BLOCK = block(CreateteleportersModBlocks.POCKET_D_BLOCK);
 	public static final DeferredItem<Item> CUSTOM_PORTAL_BASE_DUMMY_BLOCK = block(CreateteleportersModBlocks.CUSTOM_PORTAL_BASE_DUMMY_BLOCK);
 	public static final DeferredItem<Item> ENTITY_TELEPORTER_SLAB = block(CreateteleportersModBlocks.ENTITY_TELEPORTER_SLAB);
@@ -47,6 +51,11 @@ public class CreateteleportersModItems {
 
 	
 	
+	static {
+		REGISTRY.addAlias(ResourceLocation.fromNamespaceAndPath("createteleporters", "rift_remote"), RIFT_WARP_DRIVE.getId());
+		REGISTRY.addAlias(ResourceLocation.fromNamespaceAndPath("createteleporters", "incomplete_rift_remote"), INCOMPLETE_RIFT_WARP_DRIVE.getId());
+	}
+
 	private static DeferredItem<Item> block(DeferredHolder<Block, Block> block) {
 		return REGISTRY.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties()));
 	}

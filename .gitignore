@@ -16,3 +16,5 @@ run/
 # MacOS system files
 .DS_STORE
 .vscode/
+# Local pre-migration source and footage archive
+/backups/Rift-Remote-review.zip

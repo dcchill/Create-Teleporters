@@ -30,5 +30,6 @@ public class CreateteleportersModTabs {
 				tabData.accept(CreateteleportersModBlocks.BLOCK_TELEPORTER.get().asItem());
 				tabData.accept(CreateteleportersModItems.ADV_TPLINK.get());
 				tabData.accept(CreateteleportersModItems.POCKET_DIMENSION_REMOTE.get());
+				tabData.accept(CreateteleportersModItems.RIFT_WARP_DRIVE.get());
 			}).build());
 }

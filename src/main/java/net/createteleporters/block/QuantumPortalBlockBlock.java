@@ -31,6 +31,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import net.createteleporters.init.CreateteleportersModBlocks;
+import net.createteleporters.integration.ImmersivePortalsIntegration;
+import net.createteleporters.util.CustomPortalSetup;
 import net.createteleporters.procedures.QuantumPortalBlockOnTickUpdateProcedure;
 
 import java.util.Map;
@@ -213,29 +215,28 @@ public class QuantumPortalBlockBlock extends IronBarsBlock {
 		return targetBlockEntity != null && targetBlockEntity.getPersistentData().getBoolean("portalActive");
 	}
 
-	private static boolean isPortalInteriorBlock(BlockPos basePos, BlockPos portalPos, CompoundTag nbt) {
+	private static boolean isPortalBlock(BlockPos basePos, BlockPos pos, CompoundTag nbt, boolean frame) {
 		if (!nbt.contains("portalHeight") || !nbt.contains("portalMinExtent") || !nbt.contains("portalMaxExtent")) {
 			return false;
 		}
-
-		int portalHeight = nbt.getInt("portalHeight");
-		int interiorMin = nbt.getInt("portalMinExtent") + 1;
-		int interiorMax = nbt.getInt("portalMaxExtent") - 1;
-		String rotation = nbt.getString("rotation");
-		int dy = portalPos.getY() - basePos.getY();
-
-		if (dy < 1 || dy > (portalHeight - 1)) {
-			return false;
+		int top = nbt.getInt("portalHeight");
+		int min = nbt.getInt("portalMinExtent");
+		int max = nbt.getInt("portalMaxExtent");
+		int y = pos.getY() - basePos.getY();
+		int offset;
+		switch (nbt.getString("rotation")) {
+			case "east", "west" -> {
+				if (pos.getX() != basePos.getX()) return false;
+				offset = pos.getZ() - basePos.getZ();
+			}
+			case "north", "south" -> {
+				if (pos.getZ() != basePos.getZ()) return false;
+				offset = pos.getX() - basePos.getX();
+			}
+			default -> { return false; }
 		}
-
-		if ("east".equals(rotation) || "west".equals(rotation)) {
-			int dz = portalPos.getZ() - basePos.getZ();
-			return portalPos.getX() == basePos.getX() && dz >= interiorMin && dz <= interiorMax;
-		}
-		if (!"north".equals(rotation) && !"south".equals(rotation)) return false;
-
-		int dx = portalPos.getX() - basePos.getX();
-		return portalPos.getZ() == basePos.getZ() && dx >= interiorMin && dx <= interiorMax;
+		if (y < 0 || y > top || offset < min || offset > max) return false;
+		return frame == (y == 0 || y == top || offset == min || offset == max);
 	}
 
 	public static String getStoredPortalColorName(BlockEntity controller) {
@@ -254,21 +255,38 @@ public class QuantumPortalBlockBlock extends IronBarsBlock {
 	public static BlockPos findPortalBase(LevelAccessor world, BlockPos portalPos) {
 		Map<BlockPos, BlockPos> cache = PORTAL_BASE_CACHE.computeIfAbsent(world, level -> new HashMap<>());
 		BlockPos cachedBase = cache.get(portalPos);
-		if (cachedBase != null && isControllerForPortalBlock(world, cachedBase, portalPos)) return cachedBase;
+		if (cachedBase != null && isControllerForPortalBlock(world, cachedBase, portalPos, false, false)) return cachedBase;
 		cache.remove(portalPos);
-		for (int yOffset = 1; yOffset < PORTAL_BASE_SEARCH_RADIUS; yOffset++) {
+		BlockPos base = searchPortalBase(world, portalPos, false, false);
+		if (base != null) cache.put(portalPos.immutable(), base);
+		return base;
+	}
+
+	/** Resolve an actual hit without loading neighboring chunks or caching frame positions. */
+	public static BlockPos findLoadedPortalBase(ServerLevel level, BlockPos hit) {
+		if (!CustomPortalSetup.loaded(level, hit)) return null;
+		BlockState state = level.getBlockState(hit);
+		if (state.is(CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.get())) return hit.immutable();
+		boolean frame = state.is(CreateteleportersModBlocks.QUANTUM_CASING.get())
+			|| state.is(CreateteleportersModBlocks.CUSTOM_PORTAL_BASE_DUMMY_BLOCK.get());
+		boolean immersive = ImmersivePortalsIntegration.isPlaceholder(state);
+		if (!frame && !immersive && !state.is(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get())) return null;
+		BlockPos base = searchPortalBase(level, hit, frame, true);
+		if (immersive && base != null) {
+			BlockEntity controller = level.getBlockEntity(base);
+			if (controller == null || !ImmersivePortalsIntegration.immersiveArrival(controller)) return null;
+		}
+		return base;
+	}
+
+	private static BlockPos searchPortalBase(LevelAccessor world, BlockPos portalPos, boolean frame, boolean loadedOnly) {
+		for (int yOffset = frame ? 0 : 1; yOffset < PORTAL_BASE_SEARCH_RADIUS; yOffset++) {
 			int baseY = portalPos.getY() - yOffset;
 			for (int horizontalOffset = -PORTAL_BASE_SEARCH_RADIUS; horizontalOffset <= PORTAL_BASE_SEARCH_RADIUS; horizontalOffset++) {
 				BlockPos xCandidate = new BlockPos(portalPos.getX() - horizontalOffset, baseY, portalPos.getZ());
-				if (isControllerForPortalBlock(world, xCandidate, portalPos)) {
-					cache.put(portalPos.immutable(), xCandidate);
-					return xCandidate;
-				}
+				if (isControllerForPortalBlock(world, xCandidate, portalPos, frame, loadedOnly)) return xCandidate;
 				BlockPos zCandidate = new BlockPos(portalPos.getX(), baseY, portalPos.getZ() - horizontalOffset);
-				if (isControllerForPortalBlock(world, zCandidate, portalPos)) {
-					cache.put(portalPos.immutable(), zCandidate);
-					return zCandidate;
-				}
+				if (isControllerForPortalBlock(world, zCandidate, portalPos, frame, loadedOnly)) return zCandidate;
 			}
 		}
 		return null;
@@ -279,12 +297,13 @@ public class QuantumPortalBlockBlock extends IronBarsBlock {
 		if (cache != null) cache.remove(portalPos);
 	}
 
-	private static boolean isControllerForPortalBlock(LevelAccessor world, BlockPos basePos, BlockPos portalPos) {
+	private static boolean isControllerForPortalBlock(LevelAccessor world, BlockPos basePos, BlockPos portalPos, boolean frame, boolean loadedOnly) {
+		if (loadedOnly && !CustomPortalSetup.loaded(world, basePos)) return false;
 		if (!world.getBlockState(basePos).is(CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.get())) {
 			return false;
 		}
 		BlockEntity controller = world.getBlockEntity(basePos);
-		return controller != null && isPortalInteriorBlock(basePos, portalPos, controller.getPersistentData());
+		return controller != null && isPortalBlock(basePos, portalPos, controller.getPersistentData(), frame);
 	}
 
 	private static boolean setLinkedPortalColor(ServerLevel sourceLevel, BlockPos sourceBasePos, DyeColor color) {

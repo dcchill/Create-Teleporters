@@ -51,14 +51,47 @@ public abstract class PortalCarriageEntityMixin implements PortalCarriageEntity 
 	public Optional<BlockPos> ctp$getControls() { return ((CarriageContraptionEntity) (Object) this).getEntityData().get(CTP_CONTROLS); }
 	public void ctp$setControls(Optional<BlockPos> controls) { ((CarriageContraptionEntity) (Object) this).getEntityData().set(CTP_CONTROLS, controls); }
 	@Unique private static final EntityDataAccessor<String> CTP_SIDE = SynchedEntityData.defineId(CarriageContraptionEntity.class, EntityDataSerializers.STRING);
+	// Sync the visible range with the carriage, including for observers who start
+	// tracking it partway through a warp. Never change the server's physical cutoff.
+	@Unique private static final EntityDataAccessor<Integer> CTP_WARP_MIN = SynchedEntityData.defineId(CarriageContraptionEntity.class, EntityDataSerializers.INT);
+	@Unique private static final EntityDataAccessor<Integer> CTP_WARP_MAX = SynchedEntityData.defineId(CarriageContraptionEntity.class, EntityDataSerializers.INT);
+	public int ctp$warpMin() { return ((CarriageContraptionEntity)(Object)this).getEntityData().get(CTP_WARP_MIN); }
+	public int ctp$warpMax() { return ((CarriageContraptionEntity)(Object)this).getEntityData().get(CTP_WARP_MAX); }
+	public void ctp$warpBounds(int min, int max) {
+		var data = ((CarriageContraptionEntity)(Object)this).getEntityData();
+		data.set(CTP_WARP_MIN, min);
+		data.set(CTP_WARP_MAX, max);
+	}
 	public String ctp$getSide() { return ((CarriageContraptionEntity) (Object) this).getEntityData().get(CTP_SIDE); }
 	public void ctp$setSide(String side) { ((CarriageContraptionEntity) (Object) this).getEntityData().set(CTP_SIDE, side); }
 	@Inject(method = "defineSynchedData", at = @At("TAIL"))
-	private void ctp$define(SynchedEntityData.Builder builder, CallbackInfo ci) { builder.define(CTP_SIDE, ""); builder.define(CTP_CONTROLS, Optional.empty()); }
+	private void ctp$define(SynchedEntityData.Builder builder, CallbackInfo ci) {
+		builder.define(CTP_SIDE, "");
+		builder.define(CTP_CONTROLS, Optional.empty());
+		builder.define(CTP_WARP_MIN, Integer.MIN_VALUE);
+		builder.define(CTP_WARP_MAX, Integer.MAX_VALUE);
+	}
 	@Inject(method = "writeAdditional", at = @At("TAIL"))
-	private void ctp$write(CompoundTag tag, HolderLookup.Provider registries, boolean spawnPacket, CallbackInfo ci) { tag.putString("CTPPortalSide", ctp$getSide()); }
+	private void ctp$write(CompoundTag tag, HolderLookup.Provider registries, boolean spawnPacket, CallbackInfo ci) {
+		tag.putString("CTPPortalSide", ctp$getSide());
+		// New observers can be paired before ServerEntity updates its position
+		// baseline. Create drives its own movement and ignores vanilla teleports.
+		if (spawnPacket && ctp$emerging()) {
+			var entity = (CarriageContraptionEntity)(Object)this;
+			tag.putDouble("CTPExitX", entity.getX());
+			tag.putDouble("CTPExitY", entity.getY());
+			tag.putDouble("CTPExitZ", entity.getZ());
+		}
+	}
 	@Inject(method = "readAdditional", at = @At("TAIL"))
-	private void ctp$read(CompoundTag tag, boolean spawnPacket, CallbackInfo ci) { ctp$setSide(tag.getString("CTPPortalSide")); }
+	private void ctp$read(CompoundTag tag, boolean spawnPacket, CallbackInfo ci) {
+		ctp$setSide(tag.getString("CTPPortalSide"));
+		if (spawnPacket && tag.contains("CTPExitX")) {
+			var entity = (CarriageContraptionEntity)(Object)this;
+			entity.setPos(tag.getDouble("CTPExitX"), tag.getDouble("CTPExitY"), tag.getDouble("CTPExitZ"));
+			entity.setOldPosAndRot();
+		}
+	}
 	@Inject(method = "tickContraption", at = @At("TAIL"))
 	private void ctp$clearStaleController(CallbackInfo ci) {
 		CarriageContraptionEntity entity = (CarriageContraptionEntity) (Object) this;

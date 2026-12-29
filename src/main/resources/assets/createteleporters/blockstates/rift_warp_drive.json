@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "createteleporters:block/rift_warp_drive"
+    }
+  }
+}

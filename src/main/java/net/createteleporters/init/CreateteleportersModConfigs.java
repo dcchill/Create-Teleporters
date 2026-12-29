@@ -15,6 +15,7 @@ public class CreateteleportersModConfigs {
 	@SubscribeEvent
 	public static void register(FMLConstructModEvent event) {
 		event.enqueueWork(() -> {
+			ModList.get().getModContainerById("createteleporters").get().registerConfig(ModConfig.Type.SERVER, net.createteleporters.rift.RiftSettings.SPEC, "createteleporters-rift.toml");
 			ModList.get().getModContainerById("createteleporters").get().registerConfig(ModConfig.Type.COMMON, CTPConfigConfiguration.SPEC, "createteleportersconfig.toml");
 			ModList.get().getModContainerById("createteleporters").get().registerConfig(ModConfig.Type.CLIENT, CTPClientConfiguration.SPEC, "createteleporters-client.toml");
 		});

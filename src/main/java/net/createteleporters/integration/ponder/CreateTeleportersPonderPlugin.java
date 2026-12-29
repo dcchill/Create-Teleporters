@@ -27,6 +27,9 @@ public class CreateTeleportersPonderPlugin implements PonderPlugin {
 				.addStoryBoard("c_portal_3", CreateTeleportersPonderScenes::customPortalPage3)
 				.addStoryBoard("c_portal_3", CreateTeleportersPonderScenes::customPortalCoordinates);
 
+		helper.forComponents(CreateteleportersModItems.RIFT_WARP_DRIVE.getId())
+				.addStoryBoard("c_portal_3", CreateTeleportersPonderScenes::riftWarpDrive);
+
 		helper.forComponents(
 				BuiltInRegistries.BLOCK.getKey(CreateteleportersModBlocks.TELEPORTER.get()),
 				BuiltInRegistries.BLOCK.getKey(CreateteleportersModBlocks.ENTITY_TELEPORTER_SLAB.get()),
