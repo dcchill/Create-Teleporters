@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -102,11 +101,6 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> implements Ri
 	}
 
 	@Override
-	public boolean shouldRender(RiftEntity entity, Frustum frustum, double x, double y, double z) {
-		return entity.distanceToSqr(x, y - 2, z) <= 80 * 80 && super.shouldRender(entity, frustum, x, y, z);
-	}
-
-	@Override
 	public ResourceLocation getTextureLocation(RiftEntity entity) {
 		return TEXTURE;
 	}
@@ -124,8 +118,8 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> implements Ri
 		frame.cast = frame.retracting ? 1 - progress : progress;
 		frame.close = phase == RiftEntity.CLOSING ? progress : 0;
 		frame.warn = phase == RiftEntity.CLOSING ? 1 : 0;
-		// The opening impulse must not replay when the phase clock resets at collapse.
-		frame.age = phase == RiftEntity.OPEN || phase == RiftEntity.VIEWING ? age : 7;
+		// Keep the opening impulse separate from the crossing ripple and collapse.
+		frame.age = phase == RiftEntity.VIEWING ? age : phase == RiftEntity.OPEN ? age + RiftEntity.VIEW_TICKS : 7;
 		frame.time = (now & 0xffff) + partial;
 		frame.ripple = phase == RiftEntity.OPEN ? age : 99;
 		frame.rippleSide = 1;

@@ -26,12 +26,12 @@ public final class RiftEntity extends Entity {
 		DeferredRegister.create(Registries.ENTITY_TYPE, CreateteleportersMod.MODID);
 	public static final DeferredHolder<EntityType<?>, EntityType<RiftEntity>> TYPE = TYPES.register("rift",
 		() -> EntityType.Builder.<RiftEntity>of(RiftEntity::new, MobCategory.MISC)
-			.sized(1, 1).noSave().noSummon().fireImmune().clientTrackingRange(6)
+			.sized(1, 1).noSave().noSummon().fireImmune().clientTrackingRange(16)
 			.updateInterval(1).setShouldReceiveVelocityUpdates(false).build("createteleporters:rift"));
 
 	public static final int CASTING = 0, OPEN = 1, CLOSING = 2, CANCELLED = 3, VIEWING = 4;
 	static final int WINDUP = 6;
-	static final int VIEW_TICKS = 20;
+	public static final int VIEW_TICKS = 20;
 	public static final double TRACK_OFFSET = 1.35;
 	private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> SEED = SynchedEntityData.defineId(RiftEntity.class, EntityDataSerializers.INT);
@@ -136,7 +136,7 @@ public final class RiftEntity extends Entity {
 	}
 
 	@Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(5 * size(0)); }
-	@Override public boolean shouldRenderAtSqrDistance(double distance) { return distance <= 80 * 80; }
+	@Override public boolean shouldRenderAtSqrDistance(double distance) { return true; }
 	@Override public boolean canUsePortal(boolean allowPassengers) { return false; }
 	@Override protected void readAdditionalSaveData(CompoundTag tag) {}
 	@Override protected void addAdditionalSaveData(CompoundTag tag) {}

@@ -177,13 +177,13 @@ public final class RiftEffects {
 		if (audible && phase != current && (phase >= 0 || now - entity.phaseStart() <= 3)) {
 			switch (current) {
 				case RiftEntity.CASTING -> channel = play(manager, RiftSounds.CHARGE.get(), .45f, false);
-				case RiftEntity.OPEN -> play(manager, RiftSounds.FRACTURE.get(), .7f, false);
+				case RiftEntity.VIEWING -> play(manager, RiftSounds.FRACTURE.get(), .7f, false);
 				case RiftEntity.CANCELLED -> play(manager, RiftSounds.CANCEL.get(), .52f, false);
 				case RiftEntity.CLOSING -> play(manager, RiftSounds.CLOSE.get(), .7f, false);
 			}
 		}
 		phase = current;
-		if (phase != RiftEntity.OPEN) return;
+		if (phase != RiftEntity.VIEWING && phase != RiftEntity.OPEN) return;
 		if (audible && distance <= 15 * 15 && (channel == null || now % 20 == 0 && !manager.isActive(channel)))
 			channel = play(manager, RiftSounds.HUM.get(), .33f, true);
 

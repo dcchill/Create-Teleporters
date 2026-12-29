@@ -136,6 +136,11 @@ public final class WarpDriveGameTests {
 		var track = connect(graph, junction, node(graph, new Vec3(4000, 0, 0)));
 		var branch = connect(graph, junction, node(graph, new Vec3(500, 0, 30)));
 		var train = train(graph, edge);
+		double openingTicks = RiftEntity.WINDUP + RiftEntity.VIEW_TICKS;
+		h.assertTrue(WarpDrive.openingDistance(.5) == .5 * openingTicks
+			&& WarpDrive.openingDistance(3) == 3 * openingTicks
+			&& WarpDrive.openingDistance(-3) == WarpDrive.openingDistance(3),
+			"Opening distance scales with speed in either direction");
 		h.assertTrue(WarpDrive.fullSpeed(train), "Actual maximum speed qualifies");
 		train.speed *= .99;
 		h.assertTrue(!WarpDrive.fullSpeed(train), "A nearly full HUD is not maximum speed");
@@ -342,8 +347,20 @@ public final class WarpDriveGameTests {
 				station.reserveFor(competitor);
 				h.assertTrue(!landing.trafficClear(level), "Respect station reservation");
 				station.cancelReservation(competitor);
+				double speed = train.speed;
+				train.speed = landing.route.distance();
+				h.assertTrue(pending.advance() == State.TOO_CLOSE && pending.entrance == null,
+					"A fast train without sufficient opening distance must wait");
+				train.speed = speed;
 				var primed = pending.advance();
 				h.assertTrue(primed == State.LOADING && pending.entrance != null, "Open both rifts, got " + primed + " at tick " + h.getTick());
+				double ahead = pending.entrance.getX() - first.getLeadingPoint().getPosition(graph).x;
+				h.assertTrue(Math.abs(ahead - WarpDrive.openingDistance(train.speed) - landing.exit.frontOverhang()) < 1e-5,
+					"Allow the full opening time ahead of the train's front block");
+				train.speed *= 2;
+				h.assertTrue(pending.advance() == State.CHANGED && tanks.getFluidInTank(0).getAmount() == 120,
+					"Cancel a projected arrival when the train accelerates during opening");
+				train.speed = speed;
 				Runnable commit = () -> {
 					try {
 						h.assertTrue(pending.advance() == State.ARRIVING, "Commit once");
@@ -375,18 +392,19 @@ public final class WarpDriveGameTests {
 						h.succeed();
 					} finally { cleanup(level, train, pending, stationPos); }
 				};
-				if (!RiftWindow.enabled()) {
-					h.runAfterDelay(RiftEntity.WINDUP, commit);
-					return;
-				}
 				h.runAfterDelay(RiftEntity.WINDUP, () -> {
 					try {
-						h.assertTrue(pending.advance() == State.LOADING && pending.entrance.phase() == RiftEntity.VIEWING,
-							"The driver sees the other end before relocation");
+						h.assertTrue(pending.advance() == State.LOADING && pending.entrance.phase() == RiftEntity.VIEWING
+							&& pending.exit.phase() == RiftEntity.VIEWING, "Both apertures open before relocation");
 						h.assertTrue(tanks.getFluidInTank(0).getAmount() == 120 && rider.getVehicle() == driver,
 							"A view alone does not bill or move the train");
 						for (var rift : List.of(pending.entrance, pending.exit))
-							h.assertTrue(rift.hasView(1) && rift.hasView(-1), "Both sides of both rifts are visible");
+							h.assertTrue(rift.hasView(1) == RiftWindow.enabled() && rift.hasView(-1) == RiftWindow.enabled(),
+								"Live faces depend on Immersive Portals, while opening time does not");
+						h.runAfterDelay(RiftEntity.VIEW_TICKS - 1, () -> {
+							h.assertTrue(pending.advance() == State.LOADING && tanks.getFluidInTank(0).getAmount() == 120,
+								"Wait the entire open interval before paying");
+						});
 						h.runAfterDelay(RiftEntity.VIEW_TICKS, commit);
 					} catch (Throwable failure) {
 						cleanup(level, train, pending, stationPos);

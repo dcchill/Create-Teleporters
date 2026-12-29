@@ -48,6 +48,10 @@ final class WarpExit {
 		last = Math.max(last, anchor + (route.reverse() ? max : -min));
 	}
 
+	double frontOverhang() {
+		return Math.max(0, .5 - first);
+	}
+
 	void position(RiftEntity rift, double retreat) {
 		double at = route.distance() - WarpRoute.APPROACH - first - retreat;
 		// Bodywork can overhang the last wheel beyond the surveyed rail.
