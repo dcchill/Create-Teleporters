@@ -31,7 +31,7 @@ public final class CustomPortalSurfaceClient {
 	}
 
 	public static boolean isEnabled() {
-		return CTPClientConfiguration.LIQUID_CUSTOM_PORTAL.get() && !ImmersivePortalsIntegration.isImmersivePortalsLoaded();
+		return CTPClientConfiguration.GLASS_CUSTOM_PORTAL.get() && !ImmersivePortalsIntegration.isImmersivePortalsLoaded();
 	}
 
 	public static void track(CustomPortalBaseBlockEntity controller) {

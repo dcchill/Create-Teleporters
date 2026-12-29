@@ -85,12 +85,42 @@ public final class ImmersivePortalGameTests {
         helper.runAfterDelay(20, () -> checked(helper, () -> {
             try {
                 verify(source, target);
+                verifyTravelFuel(source, target);
                 remove(source);
                 clear(source); clear(target);
                 net.createteleporters.CreateteleportersMod.LOGGER.info("Immersive rotation case {} passed", index);
             } finally { Locale.setDefault(previous); }
             rotationCase(helper, index + 1);
         }));
+    }
+
+    private static void verifyTravelFuel(Frame source, Frame target) throws Exception {
+        for (Frame from : List.of(source, target)) {
+            Frame to = from == source ? target : source;
+            Entity traveler = EntityType.PIG.create(from.level);
+            int departureFuel = controller(from).getFluidTank().getFluidAmount();
+            int arrivalFuel = controller(to).getFluidTank().getFluidAmount();
+            for (Entity face : portalsAt(from)) {
+                var canTravel = face.getClass().getMethod("canTeleportEntity", Entity.class);
+                check((boolean) canTravel.invoke(face, traveler), "Fueled face should allow travel");
+                check(controller(from).getFluidTank().getFluidAmount() == departureFuel, "Checking eligibility must not charge fuel");
+                face.getClass().getMethod("onEntityTeleportedOnServer", Entity.class).invoke(face, traveler);
+                departureFuel -= 4;
+                check(controller(from).getFluidTank().getFluidAmount() == departureFuel, "Each crossing charges exactly 4 mB at departure");
+                check(controller(to).getFluidTank().getFluidAmount() == arrivalFuel, "Arrival fuel must be untouched");
+            }
+        }
+        controller(source).getFluidTank().setFluid(new FluidStack(CreateteleportersModFluids.QUANTUM_FLUID.get(), 256));
+        Entity face = portalsAt(source).getFirst();
+        Entity traveler = EntityType.PIG.create(source.level);
+        face.getClass().getMethod("onEntityTeleportedOnServer", Entity.class).invoke(face, traveler);
+        check(controller(source).getFluidTank().getFluidAmount() == 252, "Minimum fuel permits one crossing");
+        for (Frame from : List.of(source, target)) {
+            for (Entity portal : portalsAt(from)) {
+                check(!(boolean) portal.getClass().getMethod("canTeleportEntity", Entity.class).invoke(portal, traveler),
+                    "Both ends must stop allowing crossings when either controller runs below 256 mB");
+            }
+        }
     }
 
     private static void lifecycle(GameTestHelper helper) {

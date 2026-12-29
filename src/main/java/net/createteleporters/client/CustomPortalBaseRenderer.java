@@ -20,13 +20,10 @@ import net.minecraft.world.phys.AABB;
 
 public class CustomPortalBaseRenderer implements BlockEntityRenderer<CustomPortalBaseBlockEntity> {
 	private static final float BORDER_OVERLAP = 1f / 16f;
-	private static final float SURFACE_DISPLACEMENT = PortalLiquidSurface.MAX_DISPLACEMENT;
+	private static final float SURFACE_DISPLACEMENT = GlassFracture.MAX_DEPTH;
 	private static final float RIM_DEPTH = .104f;
 	private static final float RIM_INSET = .075f;
-	// Keep the bend wider than the glow even at the peak of an opening pulse.
-	private static final float CORNER_RADIUS = .35f;
-	private static final float[] QUARTER_SIN = {0, .38268343f, .70710677f, .92387953f, 1};
-	private final LiquidPortalMesh surface = new LiquidPortalMesh();
+	private final GlassPortalMesh surface = new GlassPortalMesh();
 
 	public CustomPortalBaseRenderer(BlockEntityRendererProvider.Context context) {
 	}
@@ -61,8 +58,8 @@ public class CustomPortalBaseRenderer implements BlockEntityRenderer<CustomPorta
 		float burst = 0;
 		if (data.contains("portalOpeningTime"))
 			burst = Mth.clamp(1 - (now - data.getLong("portalOpeningTime") + partialTick) / 9f, 0, 1);
-		if (data.contains("portalRippleTime"))
-			burst = Math.max(burst, Mth.clamp(1 - (now - data.getLong("portalRippleTime") + partialTick) / 7f, 0, 1));
+		if (data.contains("portalShatterTime"))
+			burst = Math.max(burst, Mth.clamp(1 - (now - data.getLong("portalShatterTime") + partialTick) / 7f, 0, 1));
 		var camera = minecraft.gameRenderer.getMainCamera().getPosition();
 		var eye = camera.subtract(blockEntity.getBlockPos().getCenter());
 		double distance = eye.length();
@@ -130,25 +127,17 @@ public class CustomPortalBaseRenderer implements BlockEntityRenderer<CustomPorta
 		float z = face * RIM_DEPTH;
 		int glow = ((int) (145 * detail) << 24) | (dye & 0xffffff);
 		int clear = dye & 0xffffff;
-		// Each side owns the entire turn from the previous side into this one.
-		int stride = detail > 0 ? 1 : 2;
-		turn(out, pose, stride, 0, inset - seam, z, glass, tint);
-		turn(out, pose, stride, inset - seam, inset + seam, z, glint, bright);
-		if (detail > 0)
-			turn(out, pose, stride, inset + seam, inset + halo, z, glow, clear);
 		float a = inset;
 		for (int i = 0; i < count; ++i) {
 			float phase = ((seed + i * 73) & 255) * .127f;
 			float pulse = Mth.sin(phase + time * .074f) * effects;
-			// Keep the short segments next to each arc tangent during pulses.
+			// Keep the first and last segments straight so the corners stay square during pulses.
 			float b = i == 0 || i >= count - 2 ? inset : inset + .018f * pulse;
 			float x = i * step;
-			float start = i == 0 ? CORNER_RADIUS : x;
-			float end = i + 1 == count ? length - CORNER_RADIUS : x + step;
-			strip(out, pose, start, end, 0, 0, a - seam, b - seam, z, glass, tint);
-			strip(out, pose, start, end, a - seam, b - seam, a + seam, b + seam, z, glint, bright);
+			strip(out, pose, length, x, x + step, 0, 0, a - seam, b - seam, z, glass, tint);
+			strip(out, pose, length, x, x + step, a - seam, b - seam, a + seam, b + seam, z, glint, bright);
 			if (detail == 0) continue;
-			strip(out, pose, start, end, a + seam, b + seam, a + halo, b + halo, z, glow, clear);
+			strip(out, pose, length, x, x + step, a + seam, b + seam, a + halo, b + halo, z, glow, clear);
 			boolean chip = particles != ParticleStatus.MINIMAL && (i + seed) % (particles == ParticleStatus.ALL ? 4 : 8) == 0;
 			a = b;
 			// Leave room for chips to swing clear of both adjoining edges.
@@ -169,33 +158,16 @@ public class CustomPortalBaseRenderer implements BlockEntityRenderer<CustomPorta
 		}
 	}
 
-	private static void turn(VertexConsumer out, PoseStack.Pose pose, int stride, float from, float to,
-			float z, int outer, int inner) {
-		for (int i = 0; i < QUARTER_SIN.length - 1; i += stride) {
-			turnPoint(out, pose, i, from, z, outer);
-			turnPoint(out, pose, i + stride, from, z, outer);
-			turnPoint(out, pose, i + stride, to, z, inner);
-			turnPoint(out, pose, i, to, z, inner);
-		}
-	}
-
-	private static void turnPoint(VertexConsumer out, PoseStack.Pose pose, int i, float inset, float z, int color) {
-		float dx = QUARTER_SIN[QUARTER_SIN.length - 1 - i];
-		float dy = QUARTER_SIN[i];
-		// Extend only the backing to the square casing. All luminous edges follow the arc.
-		float radius = inset == 0 ? CORNER_RADIUS / Math.max(dx, dy) : CORNER_RADIUS - inset;
-		point(out, pose, CORNER_RADIUS - radius * dx, CORNER_RADIUS - radius * dy, z, color);
-	}
-
-	private static void strip(VertexConsumer out, PoseStack.Pose pose, float start, float end, float a, float b,
+	private static void strip(VertexConsumer out, PoseStack.Pose pose, int length, float start, float end, float a, float b,
 			float c, float d, float z, int outer, int inner) {
-		point(out, pose, start, a, z, outer);
-		point(out, pose, end, b, z, outer);
-		point(out, pose, end, d, z, inner);
-		point(out, pose, start, c, z, inner);
+		// Miter each band along the corner diagonal so adjacent sides share an edge.
+		point(out, pose, Math.max(start, a), a, z, outer);
+		point(out, pose, Math.min(end, length - b), b, z, outer);
+		point(out, pose, Math.min(end, length - d), d, z, inner);
+		point(out, pose, Math.max(start, c), c, z, inner);
 	}
 
-	private static void point(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, int color) {
+	static void point(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z, int color) {
 		out.addVertex(pose, x, y, z).setColor(color).setUv(.986f, .5f)
 			.setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
 	}

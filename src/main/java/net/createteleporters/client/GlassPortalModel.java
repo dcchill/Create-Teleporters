@@ -13,10 +13,10 @@ import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.client.model.data.ModelProperty;
 
-final class LiquidPortalModel extends BakedModelWrapper<BakedModel> {
+final class GlassPortalModel extends BakedModelWrapper<BakedModel> {
 	private static final ModelProperty<Boolean> REPLACED = new ModelProperty<>();
 
-	LiquidPortalModel(BakedModel original) {
+	GlassPortalModel(BakedModel original) {
 		super(original);
 	}
 

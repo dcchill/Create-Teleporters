@@ -20,7 +20,7 @@ public final class CustomPortalClient {
 	@SubscribeEvent
 	public static void setup(FMLClientSetupEvent event) {
 		event.enqueueWork(() -> CreateClient.MODEL_SWAPPER.getCustomBlockModels()
-			.register(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.getId(), LiquidPortalModel::new));
+			.register(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.getId(), GlassPortalModel::new));
 	}
 
 	@SubscribeEvent

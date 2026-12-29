@@ -4,9 +4,11 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "net.createteleporters.mixin.TrainPortalMixinPlugin",
   "mixins": [
+    "RiftWindowFaceMixin",
     "WarpControlsMixin",
     "PortalNodeMixin",
     "PortalEdgeMixin",
+    "PortalStationMixin",
     "PortalTrackMixin",
     "PortalTrackEntityMixin",
     "PortalCarriageMixin",
@@ -19,7 +21,8 @@
     "ElectroEnergeticsPortalMixin",
     "ThreadedTrainPortalsMixin",
     "SablePortalAssemblyMixin",
-    "SablePortalRemovalMixin"
+    "SablePortalRemovalMixin",
+    "ImmersivePortalFuelMixin"
   ],
   "client": [
     "PortalCubeParticleMixin",

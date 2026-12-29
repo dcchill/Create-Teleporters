@@ -1,6 +1,8 @@
 package net.createteleporters.integration.train;
 
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.contraptions.actors.trainControls.ControlsBlock;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.CarriageContraption;
@@ -8,10 +10,15 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
+import com.simibubi.create.content.trains.graph.EdgePointType;
 import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
+import com.simibubi.create.content.trains.schedule.Schedule;
+import com.simibubi.create.content.trains.schedule.ScheduleEntry;
+import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
+import com.simibubi.create.content.trains.station.StationBlockEntity;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackBlockEntity;
@@ -21,6 +28,7 @@ import net.createteleporters.init.CreateteleportersModBlocks;
 import net.createteleporters.init.CreateteleportersModFluids;
 import net.createteleporters.block.CustomPortalBaseBlock;
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
+import net.createteleporters.procedures.CustomPortalBaseOnTickUpdateProcedure;
 import net.createteleporters.util.CustomPortalTeleportMode;
 import com.simibubi.create.Create;
 import com.simibubi.create.api.contraption.train.PortalTrackProvider;
@@ -37,6 +45,7 @@ import java.util.UUID;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.Level;
 import net.minecraft.core.BlockPos;
@@ -126,6 +135,9 @@ public final class TrainPortalGameTests {
 					&& !second.getBlockState().getValue(BlockStateProperties.WATERLOGGED), context + ": preserve endpoint properties");
 				check(first.getPersistentData().getLong("CTPTrainBase") == sourceBase.asLong()
 					&& second.getPersistentData().getLong("CTPTrainBase") == targetBase.asLong(), context + ": stamped bases");
+				var reverse = PortalTrackProvider.getOtherSide(level, new BlockFace(target, exitSide.getOpposite()));
+				check(reverse != null && reverse.level() == level && reverse.face().getPos().equals(source)
+					&& reverse.face().getFace() == entry, context + ": provider must resolve the return trip");
 				TrackNodeLocation a = QuantumTrainPortals.endpoint(level, source, first.getBlockState());
 				TrackNodeLocation b = QuantumTrainPortals.endpoint(level, target, second.getBlockState());
 				TrackGraph graph = Create.RAILWAYS.trackNetworks.values().stream()
@@ -151,6 +163,10 @@ public final class TrainPortalGameTests {
 	}
 
 	private static void portalFrame(ServerLevel level, BlockPos base, Direction rotation, BlockPos linkedBase) {
+		portalFrame(level, base, rotation, level, linkedBase);
+	}
+
+	private static void portalFrame(ServerLevel level, BlockPos base, Direction rotation, ServerLevel linkedLevel, BlockPos linkedBase) {
 		Direction horizontal = rotation.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
 		for (int x = -2; x <= 2; x++) for (int y = 0; y <= 4; y++) {
 			
@@ -163,8 +179,112 @@ public final class TrainPortalGameTests {
 		tag.putString("rotation", rotation.getName());
 		tag.putString(CustomPortalTeleportMode.TAG, CustomPortalTeleportMode.PORTAL_TO_PORTAL);
 		tag.putBoolean("isLinked", true);
-		tag.putString("linkedDim", level.dimension().location().toString());
+		tag.putString("linkedDim", linkedLevel.dimension().location().toString());
 		tag.putDouble("linkedX", linkedBase.getX()); tag.putDouble("linkedY", linkedBase.getY()); tag.putDouble("linkedZ", linkedBase.getZ());
+	}
+
+	@GameTest(template = "train_test", batch = "portal_schedule", timeoutTicks = 12000)
+	public static void scheduledTrainThroughPortal(GameTestHelper helper) {
+		ServerLevel source = helper.getLevel();
+		ServerLevel target = source.getServer().getLevel(Level.NETHER);
+		// Keep each straight run within one chunk so the station is on the edge being rebuilt.
+		BlockPos base = new BlockPos(232, 150, 238);
+		BlockPos other = new BlockPos(104, 150, 98);
+		BlockPos entry = base.above().north(), exit = other.above().south();
+		BlockPos stationPos = exit.south(7).east(2);
+		clearPlacementArea(source, base);
+		clearPlacementArea(target, other);
+		portalFrame(source, base, Direction.NORTH, target, other);
+		portalFrame(target, other, Direction.NORTH, source, base);
+		for (var controller : List.of(source.getBlockEntity(base), target.getBlockEntity(other))) {
+			((CustomPortalBaseBlockEntity) controller).getFluidTank().setFluid(new FluidStack(CreateteleportersModFluids.QUANTUM_FLUID.get(), 32000));
+		}
+		CustomPortalBaseOnTickUpdateProcedure.ensurePortalChunksLoaded(source, base);
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+			source.getBlockState(base.above()).is(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get())
+				&& target.getBlockState(other.above()).is(CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get()),
+			"Waiting for both portals to activate")).thenExecute(() -> {
+			for (int i = 0; i < 11; i++) {
+				source.setBlock(entry.north(i), straightRail(Direction.SOUTH), 3);
+				target.setBlock(exit.south(i), straightRail(Direction.SOUTH), 3);
+			}
+		}).thenExecuteAfter(20, () -> {
+			target.setBlock(stationPos, AllBlocks.TRACK_STATION.getDefaultState(), 3);
+			var station = (StationBlockEntity) target.getBlockEntity(stationPos);
+			CompoundTag data = new CompoundTag();
+			data.put("TargetTrack", NbtUtils.writeBlockPos(BlockPos.ZERO.west(2)));
+			data.putBoolean("TargetDirection", false);
+			station.edgePoint.read(data, target.registryAccess(), false);
+			station.edgePoint.tick();
+			helper.assertTrue(station.getStation() != null, "Nether station must attach to the exit line");
+			station.getStation().name = "Nether Terminal";
+			TrackPropagator.onRailAdded(source, entry, source.getBlockState(entry));
+		}).thenExecuteAfter(20, () -> {
+			try {
+				var station = (StationBlockEntity) target.getBlockEntity(stationPos);
+				TrackNodeLocation start = QuantumTrainPortals.endpoint(source, entry, source.getBlockState(entry));
+				TrackGraph graph = Create.RAILWAYS.getGraph(source, start);
+				helper.assertTrue(graph != null && graph.locateNode(QuantumTrainPortals.endpoint(target, exit, target.getBlockState(exit))) != null, "Portal must join both dimensions");
+				helper.assertTrue(graph.getPoints(EdgePointType.STATION).contains(station.getStation()), "Nether station must stay on the graph after the entrance updates");
+				var result = PortalTrackProvider.getOtherSide(source, new BlockFace(entry, Direction.SOUTH));
+				helper.assertTrue(result != null && result.level() == target && result.face().getPos().equals(exit)
+					&& result.face().getFace() == Direction.NORTH, "Provider must resolve the bound Nether exit");
+				driveToStation(helper, graph, entry, station);
+				target.getBlockEntity(other).getPersistentData().putBoolean("portalActive", false);
+				helper.assertTrue(PortalTrackProvider.getOtherSide(source, new BlockFace(entry, Direction.SOUTH)) == null,
+					"Provider must reject an inactive bound exit");
+				helper.succeed();
+			} finally {
+				target.removeBlock(stationPos, false);
+				for (int i = 0; i < 11; i++) {
+					source.removeBlock(entry.north(i), false);
+					target.removeBlock(exit.south(i), false);
+				}
+				CustomPortalBaseOnTickUpdateProcedure.releasePortalChunks(source, base);
+				clearPlacementArea(source, base);
+				clearPlacementArea(target, other);
+			}
+		});
+	}
+
+	private static void driveToStation(GameTestHelper helper, TrackGraph graph, BlockPos entry, StationBlockEntity station) {
+		ServerLevel source = helper.getLevel();
+		TrackNode origin = graph.locateNode(new TrackNodeLocation(Vec3.atBottomCenterOf(entry.north(10)).add(0, 0, -0.5)).in(source));
+		TrackEdge approach = graph.getConnectionsFrom(origin).values().iterator().next();
+		var bogey = new CarriageBogey(AllBlocks.SMALL_BOGEY.get(), false, new CompoundTag(), point(approach, 4), point(approach, 2));
+		Carriage carriage = new Carriage(bogey, null, 0);
+		Train train = new Train(UUID.randomUUID(), UUID.randomUUID(), graph, List.of(carriage), List.of(), false, 0);
+		carriage.setContraption(source, new ScheduledContraption());
+		try {
+			carriage.manageEntities(source);
+			carriage.updateConductors();
+			helper.assertTrue(train.hasForwardConductor(), "Train must have a forward blaze conductor");
+			var destination = new DestinationInstruction();
+			destination.getData().putString("Text", "Nether Terminal");
+			train.runtime.setSchedule(new Schedule(List.of(new ScheduleEntry(destination, List.of())), false, 0), false);
+			train.runtime.tick(source);
+			helper.assertTrue(train.navigation.destination == station.getStation(), "Schedule must route to the station across the portal");
+			for (int i = 0; i < 200 && train.getCurrentStation() == null; i++) train.tick(source);
+			helper.assertTrue(train.getCurrentStation() == station.getStation(), "Scheduled train must arrive at the Nether station");
+		} finally {
+			carriage.forEachPresentEntity(entity -> entity.discard());
+		}
+	}
+
+	private static final class ScheduledContraption extends CarriageContraption {
+		ScheduledContraption() {
+			super(Direction.NORTH);
+			anchor = BlockPos.ZERO;
+			bounds = new AABB(0, 0, 0, 1, 2, 2);
+			BlockPos burner = BlockPos.ZERO.above();
+			blocks.put(BlockPos.ZERO, new StructureBlockInfo(BlockPos.ZERO, AllBlocks.SMALL_BOGEY.getDefaultState(), null));
+			blocks.put(burner, new StructureBlockInfo(burner, AllBlocks.BLAZE_BURNER.getDefaultState()
+				.setValue(BlazeBurnerBlock.HEAT_LEVEL, BlazeBurnerBlock.HeatLevel.SMOULDERING), null));
+			blocks.put(burner.south(), new StructureBlockInfo(burner.south(), AllBlocks.TRAIN_CONTROLS.getDefaultState()
+				.setValue(ControlsBlock.FACING, Direction.NORTH), null));
+			blockConductors.setFirst(inControl(burner, Direction.SOUTH));
+			storage.initialize();
+		}
 	}
 
 	private static void clearPlacementArea(ServerLevel level, BlockPos base) {

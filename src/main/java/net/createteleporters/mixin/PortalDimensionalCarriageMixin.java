@@ -52,7 +52,7 @@ public abstract class PortalDimensionalCarriageMixin {
 		ci.cancel();
 	}
 	@Inject(method = "updateRenderedCutoff", at = @At("HEAD"))
-	private void ctp$trainRipple(CallbackInfo ci) {
+	private void ctp$trainImpact(CallbackInfo ci) {
 		CarriageContraptionEntity train = entity.get();
 		if (train == null || !(train.level() instanceof ServerLevel level) || pivot == null
 			|| !(train.getContraption() instanceof CarriageContraption contraption) || contraption.bounds == null) return;
@@ -64,7 +64,7 @@ public abstract class PortalDimensionalCarriageMixin {
 			if (!(level.getBlockEntity(BlockPos.of(track.getPersistentData().getLong("CTPTrainBase"))) instanceof CustomPortalBaseBlockEntity controller)) continue;
 			var center = pivot.getLocation().add(0, 1.5 + contraption.bounds.getCenter().y, 0).subtract(net.minecraft.world.phys.Vec3.atLowerCornerOf(controller.getBlockPos()));
 			String rotation = controller.getPersistentData().getString("rotation");
-			controller.triggerTrainRipple("north".equals(rotation) || "south".equals(rotation) ? center.x : center.z, center.y);
+			controller.shatter("north".equals(rotation) || "south".equals(rotation) ? center.x : center.z, center.y);
 			break;
 		}
 	}

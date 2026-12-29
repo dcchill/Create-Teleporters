@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import net.createteleporters.CreateteleportersMod;
+import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
+import net.createteleporters.configuration.CTPConfigConfiguration;
+import net.createteleporters.procedures.CustomPortalBaseOnTickUpdateProcedure;
 import net.createteleporters.init.CreateteleportersModBlocks;
 import net.createteleporters.util.CustomPortalTeleportMode;
 import net.minecraft.commands.CommandSource;
@@ -200,6 +203,40 @@ public class ImmersivePortalsIntegration {
             CreateteleportersMod.LOGGER.error("Failed to remove Immersive Portals cluster", failure);
             return false;
         }
+    }
+
+    public static boolean isQuantumPortal(String portalTag) {
+        return portalTag != null && portalTag.startsWith(OWNER_PREFIX)
+            && !portalTag.startsWith(OWNER_PREFIX + "rift/");
+    }
+
+    // Each of the four faces records the original pair and which end it belongs to.
+    private static CustomPortalBaseBlockEntity endpoint(Entity portal, String portalTag, boolean departure) {
+        CompoundTag data = portal.getPersistentData();
+        String side = data.getBoolean("ctpSourceFace") == departure ? "Source" : "Target";
+        if (!(portal.level() instanceof ServerLevel level) || !data.contains("ctp" + side + "Base")) return null;
+        ResourceLocation dim = ResourceLocation.tryParse(data.getString("ctp" + side + "Dim"));
+        ServerLevel endpointLevel = dim == null ? null : level.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dim));
+        BlockPos pos = BlockPos.of(data.getLong("ctp" + side + "Base"));
+        if (endpointLevel == null || !controllerLoaded(endpointLevel, pos)
+                || !(endpointLevel.getBlockEntity(pos) instanceof CustomPortalBaseBlockEntity controller)
+                || !portalTag.equals(OWNER_PREFIX + controller.getPersistentData().getString(CLUSTER_ID))) return null;
+        return controller;
+    }
+
+    public static boolean hasTravelFuel(Entity portal, String portalTag) {
+        if (!CTPConfigConfiguration.IMMERSIVE_PORTALS_COMPAT.get()) return false;
+        for (boolean departure : new boolean[] { true, false }) {
+            var controller = endpoint(portal, portalTag, departure);
+            if (controller == null || !controller.getPersistentData().getBoolean("portalActive")
+                    || controller.getFluidTank().getFluidAmount() < 256) return false;
+        }
+        return true;
+    }
+
+    public static void consumeTravelFuel(Entity portal, String portalTag) {
+        var payer = endpoint(portal, portalTag, true);
+        if (payer != null) CustomPortalBaseOnTickUpdateProcedure.drainTelejuice(payer.getLevel(), payer.getBlockPos(), 4);
     }
 
     public static void teleportEntity(Entity entity, ServerLevel targetLevel,

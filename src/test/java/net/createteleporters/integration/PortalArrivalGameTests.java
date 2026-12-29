@@ -40,7 +40,8 @@ public final class PortalArrivalGameTests {
             helper.assertTrue(second.getFluidTank().getFluidAmount() == 1000, "Receiving portal does not pay twice");
             tick(level, b);
             helper.assertTrue(traveler.blockPosition().equals(b.above()), "No immediate return through B");
-            traveler.getPersistentData().remove("PortalTeleportCooldown");
+            // Simulate a full tick outside the portal before returning.
+            traveler.getPersistentData().putLong("PortalArrivalContact", level.getGameTime() - 2);
             traverse(helper, level, traveler, b, a);
             helper.assertTrue(second.getFluidTank().getFluidAmount() == 996, "B still routes to A and pays once");
         } finally {
@@ -52,9 +53,8 @@ public final class PortalArrivalGameTests {
     }
 
     static void traverse(GameTestHelper helper, ServerLevel level, Entity traveler, BlockPos from, BlockPos to) {
-        for (int i = 0; i < 11; i++) tick(level, from);
-        helper.assertTrue(traveler.position().distanceToSqr(Vec3.atBottomCenterOf(to.above())) < 1e-6, "Use linked base");
-        helper.assertTrue(traveler.getPersistentData().getInt("PortalTeleportCooldown") == 20, "Apply arrival cooldown");
+        tick(level, from);
+        helper.assertTrue(traveler.position().distanceToSqr(Vec3.atBottomCenterOf(to.above())) < 1e-6, "Reach linked base on first contact");
     }
 
     public static void tick(ServerLevel level, BlockPos pos) {

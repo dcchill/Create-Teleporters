@@ -4,7 +4,6 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.common.extensions.ILevelExtension;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
@@ -37,7 +36,6 @@ import net.createteleporters.integration.SableAeronauticsIntegration;
 import net.createteleporters.util.CustomPortalArrival;
 import net.createteleporters.util.CustomPortalTeleportMode;
 import net.createteleporters.block.QuantumPortalBlockBlock;
-import net.createteleporters.network.CustomPortalEffectPayload;
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
 
 public class CustomPortalBaseOnTickUpdateProcedure {
@@ -195,7 +193,7 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 				}
 				var portalEntities = SableAeronauticsIntegration.getEntities(world, portalArea, e -> true);
 				if (linkedBE instanceof CustomPortalBaseBlockEntity controller)
-					controller.updateEntryRipple(portalEntities, portalArea, "north".equals(rotation) || "south".equals(rotation));
+					controller.updateEntryImpact(portalEntities, portalArea, "north".equals(rotation) || "south".equals(rotation));
 
 				
 				String targetDim;
@@ -235,77 +233,22 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 					targetDim = linkedBE.getPersistentData().getString("linkedDim");
 					yaw = linkedBE.getPersistentData().getDouble("linkedYaw");
 				}
-				int effectColor = DyeColor.byName(QuantumPortalBlockBlock.getStoredPortalColorName(
-					world.getBlockEntity(basePos)), DyeColor.PURPLE).getTextureDiffuseColor();
+				if (ipPortalActive) return "Portal Ready (IP)";
 
-				
-				
-				if (ipPortalActive) {
-					for (Entity traveler : portalEntities) CustomPortalArrival.onCooldown(traveler);
-					return "Portal Ready (IP)";
-				}
-
-				
-				for (Entity entityiterator : portalEntities) {
-					if (CustomPortalArrival.excluded(entityiterator)) {
-						if (entityiterator instanceof net.minecraft.server.level.ServerPlayer player
-								&& entityiterator.getPersistentData().contains("TeleportCharge"))
-							PacketDistributor.sendToPlayer(player,
-								new CustomPortalEffectPayload(CustomPortalEffectPayload.CANCEL, effectColor, 0));
-						entityiterator.getPersistentData().remove("TeleportCharge");
-						entityiterator.getPersistentData().remove("TeleportChargeDuration");
-						continue;
-					}
-
-					
-					CompoundTag entityData = entityiterator.getPersistentData();
-					if (CustomPortalArrival.onCooldown(entityiterator)) continue;
-
-					int chargeTime = entityData.contains("TeleportCharge") ? entityData.getInt("TeleportCharge") : 0;
-					
-					
-					AABB entityBounds = SableAeronauticsIntegration.getEntityBounds(world, portalArea, entityiterator);
-					if (isInsidePortal(portalArea, entityBounds)) {
-						
-						if (chargeTime <= 0) {
-							
-							int chargeDuration = entityiterator instanceof net.minecraft.server.level.ServerPlayer
-								? calculatePlayerChargeTicks(entityiterator, targetDim, tx, ty, tz, world)
-								: 10;
-							entityData.putInt("TeleportCharge", chargeDuration);
-							entityData.putInt("TeleportChargeDuration", chargeDuration);
-							if (entityiterator instanceof net.minecraft.server.level.ServerPlayer player)
-								PacketDistributor.sendToPlayer(player,
-									new CustomPortalEffectPayload(CustomPortalEffectPayload.CHARGE, effectColor, chargeDuration + 1));
-						} else {
-							
-							chargeTime--;
-							entityData.putInt("TeleportCharge", chargeTime);
-							
-							
-							if (chargeTime <= 0) {
-								
-								ResourceLocation dimension = ResourceLocation.tryParse(targetDim);
-								if (dimension != null && world instanceof ServerLevel source
-										&& linkedBE instanceof CustomPortalBaseBlockEntity payer) {
-									ServerLevel target = source.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
-									if (target != null)
-										CustomPortalArrival.transfer(entityiterator, payer, target, new Vec3(tx + 0.5, ty + 1, tz + 0.5),
-											(float) yaw, effectColor, coordinateMode ? CustomPortalArrival.Route.COORDINATES : CustomPortalArrival.Route.LINK);
-								}
-								entityData.remove("TeleportCharge");
-								entityData.remove("TeleportChargeDuration");
-							}
-						}
-					} else {
-						
-						if (chargeTime > 0) {
-							if (entityiterator instanceof net.minecraft.server.level.ServerPlayer player)
-								PacketDistributor.sendToPlayer(player,
-									new CustomPortalEffectPayload(CustomPortalEffectPayload.CANCEL, effectColor, 0));
-							entityData.remove("TeleportCharge");
-							entityData.remove("TeleportChargeDuration");
-						}
+				ResourceLocation dimension = ResourceLocation.tryParse(targetDim);
+				if (dimension != null && world instanceof ServerLevel source
+						&& linkedBE instanceof CustomPortalBaseBlockEntity payer && !portalEntities.isEmpty()) {
+					ServerLevel target = source.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
+					if (target == null) return "Destination unavailable";
+					int effectColor = DyeColor.byName(QuantumPortalBlockBlock.getStoredPortalColorName(
+						payer), DyeColor.PURPLE).getTextureDiffuseColor();
+					Vec3 feet = new Vec3(tx + 0.5, ty + 1, tz + 0.5);
+					var route = coordinateMode ? CustomPortalArrival.Route.COORDINATES : CustomPortalArrival.Route.LINK;
+					for (Entity traveler : portalEntities) {
+						if (CustomPortalArrival.onCooldown(traveler) || CustomPortalArrival.excluded(traveler)) continue;
+						AABB bounds = SableAeronauticsIntegration.getEntityBounds(world, portalArea, traveler);
+						if (isInsidePortal(portalArea, bounds))
+							CustomPortalArrival.transfer(traveler, payer, target, feet, (float) yaw, effectColor, route);
 					}
 				}
 
@@ -379,14 +322,6 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 				controller.getPersistentData().putLong("portalOpeningTime", level.getGameTime());
 		}
 		setSyncedFlag(world, pos, "portalVisualActive", active);
-	}
-
-	private static int calculatePlayerChargeTicks(Entity entity, String targetDim, double tx, double ty, double tz,
-			LevelAccessor world) {
-		double distance = Math.sqrt(entity.distanceToSqr(tx + 0.5, ty + 1, tz + 0.5));
-		boolean crossDimension = world instanceof Level level
-			&& !level.dimension().location().toString().equals(targetDim);
-		return Math.min(200, 10 + (int) (distance / 16.0) + (crossDimension ? 20 : 0));
 	}
 
 	private static void setSyncedFlag(LevelAccessor world, BlockPos pos, String key, boolean value) {

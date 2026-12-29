@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.createteleporters.CreateteleportersMod;
 import net.createteleporters.init.CreateteleportersModBlocks;
+import net.createteleporters.integration.RiftWindow;
 import net.createteleporters.integration.train.PortalCarriage;
 import net.createteleporters.integration.train.PortalCarriageEntity;
 import net.createteleporters.integration.train.PortalCarriageState;
@@ -207,6 +208,7 @@ public final class WarpDrive {
 		long releaseAt;
 		RiftEntity entrance, exit;
 		WarpExit reveal;
+		boolean preview;
 
 		Pending(ServerLevel level, Train train, WarpLanding landing) {
 			this.level = level;
@@ -231,6 +233,8 @@ public final class WarpDrive {
 		}
 
 		void release() {
+			if (entrance != null) entrance.removeWindow();
+			if (exit != null) exit.removeWindow();
 			if (reveal != null) {
 				reveal.clear(level);
 				reveal = null;
@@ -247,11 +251,14 @@ public final class WarpDrive {
 		State advance() {
 			long now = level.getGameTime();
 			var target = landing.route.station();
-			if (now - start > 100 || train.graph != landing.route.graph() || train.manualSteer != steer
+			if (now - start > 100 + (preview ? RiftEntity.VIEW_TICKS : 0) || train.graph != landing.route.graph() || train.manualSteer != steer
 				|| !fullSpeed(train) || train.speed < 0 != landing.route.reverse()) return State.CHANGED;
 			for (var chunk : landing.chunks)
 				if (!level.isPositionEntityTicking(chunk.getMiddleBlockPosition(0))) return State.LOADING;
-			if (entrance != null && now < entrance.phaseEnd()) return State.LOADING;
+			if (entrance != null) {
+				if (entrance.isRemoved() || exit.isRemoved()) return State.CHANGED;
+				if (now < entrance.phaseEnd()) return State.LOADING;
+			}
 			if (!installedAndWhole(level, train)) return State.CHANGED;
 			var route = WarpRoute.find(train);
 			if (route == null || route.station() != target || route.distance() <= WarpRoute.APPROACH
@@ -273,13 +280,28 @@ public final class WarpDrive {
 			if (entrance == null) {
 				double ahead = Math.abs(train.speed) * RiftEntity.WINDUP;
 				if (route.distance() <= WarpRoute.APPROACH + ahead) return State.TOO_CLOSE;
+				// Leave time for IP to stream the approach before the cab reaches the tear.
+				// Short hops still use the original windup and eligibility distance.
+				double withView = ahead + Math.abs(train.speed) * RiftEntity.VIEW_TICKS;
+				preview = RiftWindow.enabled() && route.distance() > WarpRoute.APPROACH + withView;
+				if (preview) ahead = withView;
 				int seed = level.random.nextInt();
 				entrance = RiftEntity.spawn(level, route.wheel(ahead, false), current.size, seed);
 				exit = RiftEntity.spawnExit(level, current.exit, train.id, current.size, seed);
 				return entrance == null || exit == null ? State.BLOCKED : State.LOADING;
 			}
-			if (entrance.isRemoved() || exit.isRemoved()) return State.CHANGED;
+			if (preview && entrance.phase() == RiftEntity.CASTING) {
+				entrance.showView(exit);
+				exit.showView(entrance);
+				entrance.transition(RiftEntity.VIEWING);
+				exit.transition(RiftEntity.VIEWING);
+				return State.LOADING;
+			}
 			if (!relocate(level, train, current, payment)) return State.CHANGED;
+			if (!preview) {
+				entrance.showView(exit);
+				exit.showView(entrance);
+			}
 			entrance.transition(RiftEntity.OPEN);
 			exit.transition(RiftEntity.OPEN);
 			reveal = current.exit;

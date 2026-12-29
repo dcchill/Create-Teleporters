@@ -13,8 +13,6 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Direction;
@@ -46,53 +44,36 @@ public class CustomPortalBaseBlockEntity extends RandomizableContainerBlockEntit
 	private NonNullList<ItemStack> stacks = NonNullList.withSize(1, ItemStack.EMPTY);
 	private Set<UUID> portalOccupants = new HashSet<>();
 
-	public void triggerTrainRipple(double horizontal, double y) {
+	public static final int SHATTER_TICKS = 18;
+
+	public void shatter(double horizontal, double y) {
 		if (!(level instanceof ServerLevel serverLevel)) return;
 		CompoundTag data = getPersistentData();
 		if (!data.getBoolean("portalVisualActive") || data.getBoolean("immersivePortalCreated")) return;
-		int min = data.getInt("portalMinExtent") + 1, max = data.getInt("portalMaxExtent"), top = data.getInt("portalHeight");
-		if (max <= min || top <= 1) return;
-		float h = (float) Math.max(min, Math.min(max, horizontal));
-		float height = (float) Math.max(1, Math.min(top, y));
+		// Keep one fracture pattern until the pane has reassembled, even for continuous train traffic.
 		long now = serverLevel.getGameTime();
-		ListTag ripples = data.getList("portalTrainRipples", Tag.TAG_COMPOUND);
-		ripples.removeIf(tag -> now - ((CompoundTag) tag).getLong("Time") >= 48);
-		if (!ripples.isEmpty()) {
-			CompoundTag last = ripples.getCompound(ripples.size() - 1);
-			if (last.getLong("Time") == now && last.getFloat("Horizontal") == h && last.getFloat("Y") == height) return;
-		}
-		while (ripples.size() >= 8) ripples.remove(0);
-		CompoundTag ripple = new CompoundTag();
-		ripple.putLong("Time", now);
-		ripple.putFloat("Horizontal", h);
-		ripple.putFloat("Y", height);
-		ripples.add(ripple);
-		data.put("portalTrainRipples", ripples);
+		long age = now - data.getLong("portalShatterTime");
+		if (data.contains("portalShatterTime") && age >= 0 && age < SHATTER_TICKS) return;
+		data.putLong("portalShatterTime", now);
+		data.putFloat("portalShatterX", (float) horizontal);
+		data.putFloat("portalShatterY", (float) y);
 		setChanged();
 		serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
 	}
 
-	public void updateEntryRipple(List<Entity> entities, AABB opening, boolean northSouth) {
-		if (!(level instanceof ServerLevel serverLevel)) return;
+	public void updateEntryImpact(List<Entity> entities, AABB opening, boolean northSouth) {
+		if (!(level instanceof ServerLevel)) return;
 		Set<UUID> occupants = new HashSet<>();
-		boolean changed = false;
 		for (Entity entity : entities) {
 			AABB bounds = SableAeronauticsIntegration.getEntityBounds(level, opening, entity);
 			if (!bounds.intersects(opening)) continue;
 			occupants.add(entity.getUUID());
 			if (portalOccupants.contains(entity.getUUID())) continue;
 			var center = bounds.getCenter();
-			CompoundTag data = getPersistentData();
-			data.putLong("portalRippleTime", serverLevel.getGameTime());
-			data.putFloat("portalRippleHorizontal", (float) (northSouth ? center.x - worldPosition.getX() : center.z - worldPosition.getZ()));
-			data.putFloat("portalRippleY", (float) (center.y - worldPosition.getY()));
-			changed = true;
+			shatter(northSouth ? center.x - worldPosition.getX() : center.z - worldPosition.getZ(),
+				center.y - worldPosition.getY());
 		}
 		portalOccupants = occupants;
-		if (changed) {
-			setChanged();
-			serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
-		}
 	}
 
 	public CustomPortalBaseBlockEntity(BlockPos position, BlockState state) {

@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import net.createteleporters.CreateteleportersMod;
 import net.createteleporters.init.CreateteleportersModBlocks;
+import net.createteleporters.integration.train.QuantumTrainPortals;
 import net.createteleporters.util.CustomPortalTeleportMode;
 import java.util.List;
 
@@ -85,7 +86,7 @@ public final class CreateTrainPortalIntegration {
 			target.setBlock(targetPos, targetState.setValue(TrackBlock.SHAPE, TrackShape.asPortal(exit.face().getFace())).setValue(TrackBlock.HAS_BE, true), 3);
 			((TrackBlockEntity) level.getBlockEntity(pos)).bind(target.dimension(), targetPos);
 			((TrackBlockEntity) target.getBlockEntity(targetPos)).bind(level.dimension(), pos);
-			net.createteleporters.integration.train.QuantumTrainPortals.registerConnection(level, pos, activeBaseForTrack(level, pos),
+			QuantumTrainPortals.registerConnection(level, pos, activeBaseForTrack(level, pos),
 				target, targetPos, activeBaseForTrack(target, targetPos));
 			level.scheduleTick(pos, state.getBlock(), 1);
 			target.scheduleTick(targetPos, targetState.getBlock(), 1);
@@ -95,7 +96,23 @@ public final class CreateTrainPortalIntegration {
 	}
 
 	private static PortalTrackProvider.Exit findExit(ServerLevel level, BlockFace entryFace) {
-		return resolveExit(level, entryFace, true);
+		BlockPos pos = entryFace.getPos();
+		if (!(level.getBlockEntity(pos) instanceof TrackBlockEntity track) || track.boundLocation == null)
+			return resolveExit(level, entryFace, true);
+
+		// Once placed, both rails have portal shapes. Follow the actual binding,
+		// including on the return trip through perpendicular frames.
+		if (track.getBlockState().getValue(TrackBlock.SHAPE) != TrackShape.asPortal(entryFace.getFace())
+			|| !QuantumTrainPortals.active(track)) return null;
+		ServerLevel target = level.getServer().getLevel(track.boundLocation.getFirst());
+		BlockPos otherPos = track.boundLocation.getSecond();
+		if (target == null || !target.hasChunkAt(otherPos) || !(target.getBlockEntity(otherPos) instanceof TrackBlockEntity other)
+			|| other.boundLocation == null || !other.boundLocation.getFirst().equals(level.dimension())
+			|| !other.boundLocation.getSecond().equals(pos) || !QuantumTrainPortals.active(other)
+			|| !QuantumTrainPortals.quantumTrack(target, otherPos, other.getBlockState())) return null;
+
+		TrackShape shape = other.getBlockState().getValue(TrackBlock.SHAPE);
+		return new PortalTrackProvider.Exit(target, new BlockFace(otherPos, Direction.getNearest(shape.getAxes().getFirst())));
 	}
 
 	private static PortalTrackProvider.Exit resolveExit(ServerLevel level, BlockFace entryFace, boolean requireTrack) {

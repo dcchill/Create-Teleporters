@@ -23,6 +23,11 @@ void main() {
         if (vertexColor.a < 0.99) {
             vec3 dye = mix(vec3(0.16, 0.12, 0.25), color, 0.87);
             color = dye * field.b * 1.45 + vec3(smoothstep(0.52, 1.0, stars.b));
+            // Paired reflections on the dyed pane. The projected UVs shift with the eye.
+            float band = fract(coordinates.x + 0.48 * coordinates.y);
+            float sheen = 0.13 * (1.0 - smoothstep(0.035, 0.085, abs(band - 0.32)))
+                        + 0.21 * (1.0 - smoothstep(0.003, 0.012, abs(band - 0.42)));
+            color = mix(color, vec3(0.78, 0.92, 1.0), 0.045 + sheen);
         } else {
             color = field + vec3(0.35 * smoothstep(0.52, 1.0, stars.b));
         }

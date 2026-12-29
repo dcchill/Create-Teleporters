@@ -22,7 +22,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Arrival is independent of route selection. Never follow the receiving controller's link. */
 public final class CustomPortalArrival {
-    private static final int COOLDOWN = 20;
+    private static final String ARRIVAL_CONTACT = "PortalArrivalContact";
 
     private CustomPortalArrival() {}
 
@@ -36,9 +36,14 @@ public final class CustomPortalArrival {
 
     public static boolean onCooldown(Entity entity) {
         var tag = entity.getPersistentData();
-        int ticks = tag.getInt("PortalTeleportCooldown");
-        if (ticks <= 0) return false;
-        tag.putInt("PortalTeleportCooldown", ticks - 1);
+        if (!tag.contains(ARRIVAL_CONTACT)) return false;
+        // Each active portal scans once per tick. A full tick clear allows a new entry.
+        long now = entity.level().getGameTime();
+        if (now - tag.getLong(ARRIVAL_CONTACT) > 1) {
+            tag.remove(ARRIVAL_CONTACT);
+            return false;
+        }
+        tag.putLong(ARRIVAL_CONTACT, now);
         return true;
     }
 
@@ -122,7 +127,8 @@ public final class CustomPortalArrival {
             living.yHeadRotO = yaw;
         }
         var data = arrived.getPersistentData();
-        data.putInt("PortalTeleportCooldown", COOLDOWN);
+        data.putLong(ARRIVAL_CONTACT, target.getGameTime());
+        data.remove("PortalTeleportCooldown");
         data.remove("TeleportCharge");
         data.remove("TeleportChargeDuration");
         if (arrived instanceof ServerPlayer player) {

@@ -12,6 +12,27 @@ import java.util.HashSet;
 @PrefixGameTestTemplate(false)
 public final class RiftMeshGameTests {
 	@GameTest(template = "train_test")
+	public static void riftSilhouettesVaryWithinWindow(GameTestHelper helper) {
+		float narrowest = 3, widest = 0;
+		for (int i = 1; i <= 256; i++) {
+			var shape = new RiftShape(i * 0x9e3779b9);
+			int tip = RiftShape.ROWS - 1;
+			helper.assertTrue(shape.y(0) == 0 && shape.y(tip) == 4 && shape.x(-1, tip) == shape.x(1, tip),
+				"The rift spans the window and closes at one point");
+			for (int row = 0; row <= tip; row++) {
+				float left = shape.x(-1, row), right = shape.x(1, row);
+				helper.assertTrue(left >= -1.5f && right <= 1.5f && (row == tip || left < right)
+					&& (row == 0 || shape.y(row) > shape.y(row - 1)), "Every strip fits inside the window");
+			}
+			float width = shape.x(1, 8) - shape.x(-1, 8);
+			narrowest = Math.min(narrowest, width);
+			widest = Math.max(widest, width);
+		}
+		helper.assertTrue(widest - narrowest > .5f, "Seeds change the opening width by more than half a block");
+		helper.succeed();
+	}
+
+	@GameTest(template = "train_test")
 	public static void cracksSpreadFromExistingBreaks(GameTestHelper helper) {
 		for (int seed = 0; seed < 64; seed++) {
 			var shape = new RiftShape(seed);

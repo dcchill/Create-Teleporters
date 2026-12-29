@@ -16,6 +16,7 @@ import net.createteleporters.init.CreateteleportersModBlocks;
 import net.createteleporters.init.CreateteleportersModFluids;
 import net.createteleporters.init.CreateteleportersModItems;
 import net.minecraft.world.item.ItemStack;
+import net.createteleporters.integration.RiftWindow;
 import net.createteleporters.integration.train.PortalCarriageEntity;
 import net.createteleporters.integration.train.PortalNode;
 import net.createteleporters.network.WarpPackets.State;
@@ -343,7 +344,7 @@ public final class WarpDriveGameTests {
 				station.cancelReservation(competitor);
 				var primed = pending.advance();
 				h.assertTrue(primed == State.LOADING && pending.entrance != null, "Open both rifts, got " + primed + " at tick " + h.getTick());
-				h.runAfterDelay(RiftEntity.WINDUP, () -> {
+				Runnable commit = () -> {
 					try {
 						h.assertTrue(pending.advance() == State.ARRIVING, "Commit once");
 						h.assertTrue(first.getLeadingPoint().position == 776 && last.getTrailingPoint().position == 766,
@@ -368,16 +369,71 @@ public final class WarpDriveGameTests {
 						}
 						h.assertTrue(frontCrossed && rearCrossed && !rearBounds.ctp$emerging()
 							&& pending.exit.phase() == RiftEntity.CLOSING, "Restore the entire train and close the tear");
+						h.assertTrue(!pending.exit.hasView(1) && !pending.exit.hasView(-1), "Remove both exit faces");
 						h.assertTrue(train.speed == 0 && train.getCurrentStation() == station && station.getPresentTrain() == train,
 							"Create completes docking");
 						h.succeed();
 					} finally { cleanup(level, train, pending, stationPos); }
+				};
+				if (!RiftWindow.enabled()) {
+					h.runAfterDelay(RiftEntity.WINDUP, commit);
+					return;
+				}
+				h.runAfterDelay(RiftEntity.WINDUP, () -> {
+					try {
+						h.assertTrue(pending.advance() == State.LOADING && pending.entrance.phase() == RiftEntity.VIEWING,
+							"The driver sees the other end before relocation");
+						h.assertTrue(tanks.getFluidInTank(0).getAmount() == 120 && rider.getVehicle() == driver,
+							"A view alone does not bill or move the train");
+						for (var rift : List.of(pending.entrance, pending.exit))
+							h.assertTrue(rift.hasView(1) && rift.hasView(-1), "Both sides of both rifts are visible");
+						h.runAfterDelay(RiftEntity.VIEW_TICKS, commit);
+					} catch (Throwable failure) {
+						cleanup(level, train, pending, stationPos);
+						throw failure;
+					}
 				});
 			} catch (Throwable failure) {
 				cleanup(level, train, pending, stationPos);
 				throw failure;
 			}
 		});
+	}
+
+	@GameTest(template = "train_test", batch = "warp")
+	public static void riftWindowLifecycle(GameTestHelper h) throws ReflectiveOperationException {
+		var level = h.getLevel();
+		var base = Vec3.atCenterOf(h.absolutePos(BlockPos.ZERO).above(15));
+		var graph = new TrackGraph();
+		var east = connect(graph, node(graph, base), node(graph, base.add(12, 0, 0)));
+		var south = connect(graph, node(graph, base.add(0, 0, 8)), node(graph, base.add(0, 0, 20)));
+		var a = RiftEntity.spawn(level, point(east, 5), 1.5f, 71);
+		var b = RiftEntity.spawn(level, point(south, 5), 1.5f, 71);
+		try {
+			a.showView(b);
+			a.transition(RiftEntity.VIEWING);
+			var faces = level.getEntities(a, a.getBoundingBox().inflate(4), e -> e instanceof RiftWindow.Face);
+			h.assertTrue(faces.size() == (RiftWindow.enabled() ? 2 : 0), "Only create faces with the optional mod enabled");
+			for (var face : faces) {
+				var type = face.getClass();
+				h.assertTrue(!(boolean)type.getMethod("getTeleportable").invoke(face)
+					&& !(boolean)type.getMethod("isInteractable").invoke(face)
+					&& !(boolean)type.getMethod("isCrossPortalCollisionEnabled").invoke(face)
+					&& !face.save(new CompoundTag()), "A view cannot teleport, interact, collide or persist");
+				var forward = (Vec3)type.getMethod("transformLocalVec", Vec3.class).invoke(face, new Vec3(1, 0, 0));
+				h.assertTrue(forward.distanceToSqr(new Vec3(0, 0, 1)) < 1e-6, "The view follows the destination track");
+			}
+			a.transition(RiftEntity.CANCELLED);
+			h.assertTrue(!a.hasView(1) && !a.hasView(-1) && faces.stream().allMatch(e -> e.isRemoved()),
+				"Cancellation immediately removes both faces");
+			b.showView(a);
+			b.positionOnTrack(point(south, 6), 0);
+			h.assertTrue(!b.hasView(1) && !b.hasView(-1), "A moving tear leaves no stationary window");
+			h.succeed();
+		} finally {
+			a.discard();
+			b.discard();
+		}
 	}
 
 	private static void cleanup(ServerLevel level, Train train, WarpDrive.Pending pending, BlockPos stationPos) {

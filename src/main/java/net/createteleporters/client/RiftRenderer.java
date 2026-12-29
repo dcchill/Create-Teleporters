@@ -125,7 +125,7 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> implements Ri
 		frame.close = phase == RiftEntity.CLOSING ? progress : 0;
 		frame.warn = phase == RiftEntity.CLOSING ? 1 : 0;
 		// The opening impulse must not replay when the phase clock resets at collapse.
-		frame.age = phase == RiftEntity.OPEN ? age : 7;
+		frame.age = phase == RiftEntity.OPEN || phase == RiftEntity.VIEWING ? age : 7;
 		frame.time = (now & 0xffff) + partial;
 		frame.ripple = phase == RiftEntity.OPEN ? age : 99;
 		frame.rippleSide = 1;
@@ -140,7 +140,7 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> implements Ri
 		float eyeX = x * Mth.cos(radians) + z * Mth.sin(radians);
 		float depth = z * Mth.cos(radians) - x * Mth.sin(radians);
 		frame.face = depth < 0 ? -1 : 1;
-		frame.window = false;
+		frame.window = entity.hasView(frame.face);
 		frame.pan = eyeX / Math.max(1, distance);
 		frame.tilt = y / Math.max(1, distance);
 		frame.distance = distance;
@@ -159,7 +159,7 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> implements Ri
 			consumer = buffers.getBuffer(frame.singlePass ? SOLID : FALLBACK);
 			var mesh = view.mesh();
 			mesh.draw(this, frame);
-			if (frame.singlePass) RiftRefraction.emit(buffers, transform, mesh, frame);
+			if (frame.singlePass && !frame.window) RiftRefraction.emit(buffers, transform, mesh, frame);
 		} finally {
 			consumer = null;
 			this.buffers = null;
@@ -174,7 +174,8 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> implements Ri
 
 	@Override
 	public void galaxy(float x, float y, float dx, float dy) {
-		transform.transformPosition(x, y, 0, vertex);
+		// Keep the fallback just in front of IP's depth plane while terrain streams.
+		transform.transformPosition(x, y, frame.face * .006f, vertex);
 		galaxy.apply(consumer.addVertex(vertex.x, vertex.y, vertex.z).setColor(0xffffffff), x + dx, y - 2 + dy);
 	}
 
