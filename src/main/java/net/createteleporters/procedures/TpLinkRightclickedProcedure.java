@@ -54,7 +54,9 @@ public class TpLinkRightclickedProcedure {
             tag.putDouble("ypo", pos.getY() + 0.9);
             tag.putDouble("zpo", pos.getZ() + 0.5);
             tag.putDouble("yawpo", entity.getYRot());
-            if (advanced) tag.putString("dimension", level.dimension().location().toString());
+            tag.putString("targetFace", hit.getDirection().getName());
+            // Existing teleporters interpret "dimension" as permission to travel across dimensions.
+            tag.putString(advanced ? "dimension" : "savedDimension", level.dimension().location().toString());
         });
         if (entity instanceof Player player) {
             player.displayClientMessage(Component.literal("Teleport Data Saved"), true);

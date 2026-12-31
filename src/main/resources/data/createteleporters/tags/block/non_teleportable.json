@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "createteleporters:custom_portal_base",
+    "createteleporters:quantum_dialer",
     "minecraft:end_portal",
     "minecraft:air",
     "minecraft:nether_portal",

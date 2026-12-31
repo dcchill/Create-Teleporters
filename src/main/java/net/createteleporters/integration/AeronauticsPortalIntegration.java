@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 import net.createteleporters.CreateteleportersMod;
 import net.createteleporters.init.CreateteleportersModBlocks;
+import net.createteleporters.util.CustomPortalTeleportMode;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -66,6 +67,7 @@ public final class AeronauticsPortalIntegration {
         if (!isRevampedLoaded() || !(world instanceof ServerLevel level)) return false;
         var controller = level.getBlockEntity(base);
         if (controller == null) return false;
+        if (CustomPortalTeleportMode.COORDINATE.equals(CustomPortalTeleportMode.getOrMigrate(controller))) return false;
         CompoundTag tag = controller.getPersistentData();
         if (!tag.getBoolean("isLinked")) return false;
         ResourceLocation dimension = ResourceLocation.tryParse(tag.getString("linkedDim"));
@@ -180,7 +182,7 @@ public final class AeronauticsPortalIntegration {
             CompoundTag tag = cluster.getFirst().getPersistentData();
             try {
                 int source = endpointState(server, tag, "Source", relocations);
-                int target = endpointState(server, tag, "Target", relocations);
+                int target = ImmersivePortalsIntegration.isCoordinatePortal(tag) ? 1 : endpointState(server, tag, "Target", relocations);
                 if (source < 0 || target < 0) {
                     cluster.forEach(Entity::discard);
                     continue;

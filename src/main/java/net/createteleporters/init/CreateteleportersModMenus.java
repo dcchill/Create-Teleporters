@@ -14,6 +14,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.client.Minecraft;
 
+import net.createteleporters.world.inventory.QuantumDialerMenu;
+import net.minecraft.world.flag.FeatureFlags;
 import net.createteleporters.world.inventory.ItemTeleporterGuiMenu;
 import net.createteleporters.world.inventory.EntityTeleporterGuiMenu;
 import net.createteleporters.world.inventory.CustomTeleporterGuiMenu;
@@ -25,6 +27,8 @@ import java.util.Map;
 
 public class CreateteleportersModMenus {
 	public static final DeferredRegister<MenuType<?>> REGISTRY = DeferredRegister.create(Registries.MENU, CreateteleportersMod.MODID);
+	public static final DeferredHolder<MenuType<?>, MenuType<QuantumDialerMenu>> QUANTUM_DIALER = REGISTRY.register("quantum_dialer",
+			() -> new MenuType<>(QuantumDialerMenu::new, FeatureFlags.VANILLA_SET));
 	public static final DeferredHolder<MenuType<?>, MenuType<EntityTeleporterGuiMenu>> ENTITY_TELEPORTER_GUI = REGISTRY.register("entity_teleporter_gui", () -> IMenuTypeExtension.create(EntityTeleporterGuiMenu::new));
 	public static final DeferredHolder<MenuType<?>, MenuType<ItemTeleporterGuiMenu>> ITEM_TELEPORTER_GUI = REGISTRY.register("item_teleporter_gui", () -> IMenuTypeExtension.create(ItemTeleporterGuiMenu::new));
 	public static final DeferredHolder<MenuType<?>, MenuType<CustomTeleporterGuiMenu>> CUSTOM_TELEPORTER_GUI = REGISTRY.register("custom_teleporter_gui", () -> IMenuTypeExtension.create(CustomTeleporterGuiMenu::new));

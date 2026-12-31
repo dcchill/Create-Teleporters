@@ -78,8 +78,7 @@ public final class PortalLinkRelocations extends SavedData {
                 CompoundTag link = controller.getPersistentData().copy();
                 String id = link.getString("immersivePortalClusterId");
                 if (!id.isEmpty()) for (var portal : ImmersivePortalsIntegration.ownedPortals(level, id)) portal.discard();
-                controller.getPersistentData().remove("immersivePortalClusterId");
-                controller.getPersistentData().putBoolean("immersivePortalCreated", false);
+                ImmersivePortalsIntegration.clearTracking(controller.getPersistentData());
                 moves.add(new Move(pos.immutable(), to, destination, link));
             }
             if (!moves.isEmpty()) moving.put(transform, moves);
@@ -97,9 +96,7 @@ public final class PortalLinkRelocations extends SavedData {
             BlockEntity controller = move.destination.getBlockEntity(move.to);
             if (controller == null) continue;
             CompoundTag tag = controller.getPersistentData();
-            tag.remove("immersivePortalClusterId");
-            tag.putBoolean("immersivePortalCreated", false);
-            tag.putBoolean("portalVisualActive", false);
+            ImmersivePortalsIntegration.clearTracking(tag);
             tag.putString("rotation", controller.getBlockState().getValue(CustomPortalBaseBlock.FACING).getName());
             controller.setChanged();
             move.destination.scheduleTick(move.to, controller.getBlockState().getBlock(), 1);
@@ -169,8 +166,8 @@ public final class PortalLinkRelocations extends SavedData {
                     link.putString("linkedDim", repair.getString("newDim"));
                     link.putDouble("linkedX", target.getX()); link.putDouble("linkedY", target.getY()); link.putDouble("linkedZ", target.getZ());
                     link.putDouble("linkedYaw", repair.getDouble("yaw"));
-                    link.putBoolean("immersivePortalCreated", false);
-                    link.remove("immersivePortalClusterId");
+                    if (!ImmersivePortalsIntegration.isCoordinatePortal(link))
+                        ImmersivePortalsIntegration.clearTracking(link);
                     controller.setChanged();
                     level.sendBlockUpdated(pos, controller.getBlockState(), controller.getBlockState(), 3);
                 }

@@ -4,6 +4,7 @@ package net.createteleporters.init;
 
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.fluids.capability.wrappers.FluidBucketWrapper;
 import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -15,6 +16,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.core.registries.BuiltInRegistries;
 
+import net.createteleporters.block.entity.FluidTeleporterBlockEntity;
+import net.createteleporters.block.entity.QuantumDialerBlockEntity;
 import net.createteleporters.block.entity.ItemTPBlockEntity;
 import net.createteleporters.block.entity.EntityTeleporterSlabBlockEntity;
 import net.createteleporters.block.entity.EntityTeleporterQuarterBlockEntity;
@@ -30,6 +33,10 @@ import net.createteleporters.CreateteleportersMod;
 public class CreateteleportersModBlockEntities {
 	public static final DeferredRegister<BlockEntityType<?>> REGISTRY = DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, CreateteleportersMod.MODID);
 	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<?>> TELEPORTER = register("teleporter", CreateteleportersModBlocks.TELEPORTER, EntityTeleporterBlockEntity::new);
+	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuantumDialerBlockEntity>> QUANTUM_DIALER = REGISTRY.register("quantum_dialer",
+			() -> BlockEntityType.Builder.of(QuantumDialerBlockEntity::new, CreateteleportersModBlocks.QUANTUM_DIALER.get()).build(null));
+	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluidTeleporterBlockEntity>> FLUID_TELEPORTER = REGISTRY.register("fluid_teleporter",
+			() -> BlockEntityType.Builder.of(FluidTeleporterBlockEntity::new, CreateteleportersModBlocks.FLUID_TELEPORTER.get()).build(null));
 	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<?>> ITEM_TP = register("item_tp", CreateteleportersModBlocks.ITEM_TP, ItemTPBlockEntity::new);
 	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<?>> CUSTOM_PORTAL_BASE = register("custom_portal_base", CreateteleportersModBlocks.CUSTOM_PORTAL_BASE, CustomPortalBaseBlockEntity::new);
 	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<?>> CUSTOM_PORTAL_BASE_DUMMY_BLOCK = register("custom_portal_base_dummy_block", CreateteleportersModBlocks.CUSTOM_PORTAL_BASE_DUMMY_BLOCK,
@@ -48,6 +55,8 @@ public class CreateteleportersModBlockEntities {
 
 	@SubscribeEvent
 	public static void registerCapabilities(RegisterCapabilitiesEvent event) {
+		event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack), CreateteleportersModItems.QUANTUM_FLUID_BUCKET.get());
+		event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, FLUID_TELEPORTER.get(), FluidTeleporterBlockEntity::getFluidHandler);
 		event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, TELEPORTER.get(), (blockEntity, side) -> new SidedInvWrapper((WorldlyContainer) blockEntity, side));
 		event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, TELEPORTER.get(), (blockEntity, side) -> ((EntityTeleporterBlockEntity) blockEntity).getFluidTank());
 		event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ITEM_TP.get(), (blockEntity, side) -> new SidedInvWrapper((WorldlyContainer) blockEntity, side));

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " B ",
+    "BQB",
+    "ECE"
+  ],
+  "key": {
+    "B": { "item": "create:brass_sheet" },
+    "Q": { "item": "createteleporters:quantum_mechanism" },
+    "E": { "item": "create:electron_tube" },
+    "C": { "item": "minecraft:comparator" }
+  },
+  "result": { "id": "createteleporters:quantum_dialer", "count": 1 }
+}

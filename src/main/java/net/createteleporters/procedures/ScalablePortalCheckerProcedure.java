@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 
 import net.createteleporters.init.CreateteleportersModBlocks;
+import net.createteleporters.integration.ImmersivePortalsIntegration;
 import net.createteleporters.util.CustomPortalSetup;
 
 /**
@@ -182,7 +183,8 @@ public class ScalablePortalCheckerProcedure {
 				BlockPos interiorPos = horizontal ? basePos.offset(0, h, w) : basePos.offset(w, h, 0);
 				net.minecraft.world.level.block.state.BlockState state = world.getBlockState(interiorPos);
 				
-				if (!state.isAir() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL.get() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.get()
+				if (!state.isAir() && !ImmersivePortalsIntegration.isPlaceholder(state)
+						&& state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL.get() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.get()
 						&& state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_ON.get() && state.getBlock() != CreateteleportersModBlocks.CUSTOM_PORTAL_BASE_DUMMY_BLOCK.get()
 						&& state.getBlock() != CreateteleportersModBlocks.QUANTUM_PORTAL_BLOCK.get()) {
 					if (updateError) storeErrorReason(world, basePos, "Incorrect Portal Frame");

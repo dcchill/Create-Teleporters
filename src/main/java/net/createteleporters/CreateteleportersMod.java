@@ -26,6 +26,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.core.registries.BuiltInRegistries;
 
+import net.createteleporters.network.RenameDestination;
 import net.createteleporters.network.CreateteleportersModVariables;
 import net.createteleporters.init.CreateteleportersModTabs;
 import net.createteleporters.init.CreateteleportersModMenus;
@@ -94,6 +95,7 @@ public class CreateteleportersMod {
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	private void registerNetworking(final RegisterPayloadHandlersEvent event) {
 		final PayloadRegistrar registrar = event.registrar(MODID);
+		registrar.playToServer(RenameDestination.TYPE, RenameDestination.CODEC, RenameDestination::handle);
 		net.createteleporters.network.WarpPackets.register(registrar);
 		MESSAGES.forEach((id, networkMessage) -> registrar.playBidirectional(id, ((NetworkMessage) networkMessage).reader(), ((NetworkMessage) networkMessage).handler()));
 		networkingRegistered = true;

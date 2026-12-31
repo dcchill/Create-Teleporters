@@ -30,6 +30,11 @@ public class CreateTeleportersPonderPlugin implements PonderPlugin {
 		helper.forComponents(CreateteleportersModItems.RIFT_WARP_DRIVE.getId())
 				.addStoryBoard("c_portal_3", CreateTeleportersPonderScenes::riftWarpDrive);
 
+		helper.forComponents(CreateteleportersModBlocks.QUANTUM_DIALER.getId(), CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.getId())
+				.addStoryBoard("quantum_dialer", QuantumDialerPonderScenes::selectDestination);
+		helper.forComponents(CreateteleportersModBlocks.FLUID_TELEPORTER.getId())
+				.addStoryBoard("fluid_teleporter", FluidTeleporterPonderScenes::transfer);
+
 		helper.forComponents(
 				BuiltInRegistries.BLOCK.getKey(CreateteleportersModBlocks.TELEPORTER.get()),
 				BuiltInRegistries.BLOCK.getKey(CreateteleportersModBlocks.ENTITY_TELEPORTER_SLAB.get()),

@@ -1,6 +1,7 @@
 package net.createteleporters.util;
 
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
+import net.createteleporters.block.entity.QuantumDialerBlockEntity;
 import net.createteleporters.init.CreateteleportersModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -17,7 +18,7 @@ public final class CustomPortalSetup {
 
 	public enum Status {
 		READY, LOCAL_FRAME, LOCAL_FUEL, UNLINKED, DESTINATION_UNAVAILABLE, DESTINATION_MISSING,
-		MODE_MISMATCH, REMOTE_FRAME, REMOTE_FUEL, MISSING_LINK;
+		MODE_MISMATCH, REMOTE_FRAME, REMOTE_FUEL, MISSING_LINK, DIALER_READY, DIALER_EMPTY;
 
 		public Component message() {
 			return Component.translatable("gui.createteleporters.custom_teleporter_gui.status_" + name().toLowerCase(java.util.Locale.ROOT));
@@ -53,8 +54,9 @@ public final class CustomPortalSetup {
 	}
 
 	public static boolean canInsertLink(CustomPortalBaseBlockEntity base) {
+		if (!portalMode(base)) return QuantumDialerBlockEntity.attached(base) == null;
 		var other = remote(base);
-		return !portalMode(base) || !reciprocal(base, other) || !portalMode(other) || !hasLink(other);
+		return !reciprocal(base, other) || !portalMode(other) || !hasLink(other);
 	}
 
 	/** 0 = missing, 1 = here, 2 = other end, 3 = destination unknown. */
@@ -68,7 +70,11 @@ public final class CustomPortalSetup {
 	public static Status status(CustomPortalBaseBlockEntity base) {
 		if (base.getFluidTank().getFluidAmount() < 256) return Status.LOCAL_FUEL;
 		if (!base.getPersistentData().getBoolean("portalActive")) return Status.LOCAL_FRAME;
-		if (!portalMode(base)) return hasLink(base) ? Status.READY : Status.MISSING_LINK;
+		if (!portalMode(base)) {
+			var dialer = QuantumDialerBlockEntity.attached(base);
+			if (dialer != null) return dialer.selectedLink().isEmpty() ? Status.DIALER_EMPTY : Status.DIALER_READY;
+			return hasLink(base) ? Status.READY : Status.MISSING_LINK;
+		}
 		if (!base.getPersistentData().getBoolean("isLinked")) return Status.UNLINKED;
 		var other = remote(base);
 		if (other == null) {

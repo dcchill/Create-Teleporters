@@ -33,6 +33,8 @@ public class CreateteleportersModItems {
 	public static final DeferredItem<Item> QUANTUM_MECHANISM = REGISTRY.register("quantum_mechanism", QuantumMechanismItem::new);
 	public static final DeferredItem<Item> ADVANCED_PART = REGISTRY.register("advanced_part", AdvancedPartItem::new);
 	public static final DeferredItem<Item> INCOMPLETE_ADVANCED_PART = REGISTRY.register("incomplete_advanced_part", IncompleteAdvancedPartItem::new);
+	public static final DeferredItem<Item> QUANTUM_DIALER = block(CreateteleportersModBlocks.QUANTUM_DIALER);
+	public static final DeferredItem<Item> FLUID_TELEPORTER = block(CreateteleportersModBlocks.FLUID_TELEPORTER);
 	public static final DeferredItem<Item> ITEM_TP = block(CreateteleportersModBlocks.ITEM_TP);
 	public static final DeferredItem<Item> QUANTUM_CASING = block(CreateteleportersModBlocks.QUANTUM_CASING);
 	public static final DeferredItem<Item> ADV_TPLINK = REGISTRY.register("adv_tplink", ADVTplinkItem::new);

@@ -7,6 +7,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.api.distmarker.Dist;
 
+import net.createteleporters.client.gui.QuantumDialerScreen;
 import net.createteleporters.client.gui.ItemTeleporterGuiScreen;
 import net.createteleporters.client.gui.EntityTeleporterGuiScreen;
 import net.createteleporters.client.gui.CustomTeleporterGuiScreen;
@@ -16,6 +17,7 @@ import net.createteleporters.client.gui.BlockTeleporterGuiScreen;
 public class CreateteleportersModScreens {
 	@SubscribeEvent
 	public static void clientLoad(RegisterMenuScreensEvent event) {
+		event.register(CreateteleportersModMenus.QUANTUM_DIALER.get(), QuantumDialerScreen::new);
 		event.register(CreateteleportersModMenus.ENTITY_TELEPORTER_GUI.get(), EntityTeleporterGuiScreen::new);
 		event.register(CreateteleportersModMenus.ITEM_TELEPORTER_GUI.get(), ItemTeleporterGuiScreen::new);
 		event.register(CreateteleportersModMenus.CUSTOM_TELEPORTER_GUI.get(), CustomTeleporterGuiScreen::new);

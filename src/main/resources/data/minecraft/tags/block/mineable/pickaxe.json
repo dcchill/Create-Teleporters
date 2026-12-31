@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "createteleporters:block_teleporter",
+    "createteleporters:quantum_dialer",
+    "createteleporters:fluid_teleporter",
     "createteleporters:rift_warp_drive"
   ]
 }

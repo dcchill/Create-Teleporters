@@ -49,6 +49,7 @@ import net.createteleporters.procedures.CustomPortalBaseBlockDestroyedByPlayerPr
 import net.createteleporters.procedures.CustomPortalBaseBlockAddedProcedure;
 import net.createteleporters.procedures.BindCustomPortalProcedure;
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
+import net.createteleporters.integration.ImmersivePortalsIntegration;
 
 import io.netty.buffer.Unpooled;
 
@@ -195,6 +196,10 @@ public class CustomPortalBaseBlock extends Block implements EntityBlock {
 		if (state.getBlock() != newState.getBlock()) {
 			BlockEntity blockEntity = world.getBlockEntity(pos);
 			if (blockEntity instanceof CustomPortalBaseBlockEntity be) {
+				if (world instanceof ServerLevel && be.getPersistentData().getBoolean("immersivePortalCreated")
+						&& ImmersivePortalsIntegration.isImmersivePortalsLoaded()) {
+					ImmersivePortalsIntegration.removeImmersivePortal(world, pos.getX(), pos.getY(), pos.getZ());
+				}
 				Containers.dropContents(world, pos, be);
 				world.updateNeighbourForOutputSignal(pos, this);
 			}

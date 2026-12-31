@@ -28,6 +28,11 @@ public final class CustomPortalArrival {
 
     public enum Route { COORDINATES, LINK }
 
+    public static Vec3 savedLinkFeet(double x, double y, double z, boolean dialed) {
+        return dialed ? Vec3.atBottomCenterOf(BlockPos.containing(x, y, z).above())
+            : new Vec3(x + .5, y + 1, z + .5);
+    }
+
     public static boolean excluded(Entity entity) {
         // teleportTo can unmount players or recreate just one member in another dimension.
         return entity instanceof CarriageContraptionEntity || !entity.canUsePortal(false)

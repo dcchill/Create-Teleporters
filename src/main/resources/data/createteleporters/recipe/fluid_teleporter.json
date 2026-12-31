@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BPB",
+    "TQT",
+    "BPB"
+  ],
+  "key": {
+    "B": { "item": "create:brass_casing" },
+    "P": { "item": "create:mechanical_pump" },
+    "T": { "item": "create:fluid_tank" },
+    "Q": { "item": "createteleporters:quantum_mechanism" }
+  },
+  "result": { "id": "createteleporters:fluid_teleporter", "count": 1 }
+}

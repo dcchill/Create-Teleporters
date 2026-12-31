@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createteleporters:block/quantum_dialer"
+    },
+    "facing=east": {
+      "model": "createteleporters:block/quantum_dialer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "createteleporters:block/quantum_dialer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createteleporters:block/quantum_dialer",
+      "y": 270
+    }
+  }
+}

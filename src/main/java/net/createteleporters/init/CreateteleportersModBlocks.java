@@ -7,6 +7,8 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 
 import net.minecraft.world.level.block.Block;
 
+import net.createteleporters.block.FluidTeleporterBlock;
+import net.createteleporters.block.QuantumDialerBlock;
 import net.createteleporters.block.QuantumPortalBlockBlock;
 import net.createteleporters.block.QuantumFluidBlock;
 import net.createteleporters.block.RiftWarpDriveBlock;
@@ -27,6 +29,8 @@ public class CreateteleportersModBlocks {
 	public static final DeferredRegister.Blocks REGISTRY = DeferredRegister.createBlocks(CreateteleportersMod.MODID);
 	public static final DeferredBlock<Block> TELEPORTER = REGISTRY.register("teleporter", EntityTeleporterBlock::new);
 	public static final DeferredBlock<Block> QUANTUM_FLUID = REGISTRY.register("quantum_fluid", QuantumFluidBlock::new);
+	public static final DeferredBlock<Block> QUANTUM_DIALER = REGISTRY.register("quantum_dialer", QuantumDialerBlock::new);
+	public static final DeferredBlock<Block> FLUID_TELEPORTER = REGISTRY.register("fluid_teleporter", FluidTeleporterBlock::new);
 	public static final DeferredBlock<Block> ITEM_TP = REGISTRY.register("item_tp", ItemTPBlock::new);
 	public static final DeferredBlock<Block> RIFT_WARP_DRIVE = REGISTRY.register("rift_warp_drive", RiftWarpDriveBlock::new);
 	public static final DeferredBlock<Block> QUANTUM_CASING = REGISTRY.register("quantum_casing", QuantumCasingBlock::new);

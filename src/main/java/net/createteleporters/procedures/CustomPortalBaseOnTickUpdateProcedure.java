@@ -37,6 +37,7 @@ import net.createteleporters.util.CustomPortalArrival;
 import net.createteleporters.util.CustomPortalTeleportMode;
 import net.createteleporters.block.QuantumPortalBlockBlock;
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
+import net.createteleporters.block.entity.QuantumDialerBlockEntity;
 
 public class CustomPortalBaseOnTickUpdateProcedure {
 
@@ -62,8 +63,8 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 
 				
 				boolean coordinateMode = CustomPortalTeleportMode.isCoordinateMode(world, basePos);
-				boolean useImmersivePortals = !coordinateMode && CTPConfigConfiguration.IMMERSIVE_PORTALS_COMPAT.get();
-				boolean immersiveMode = useImmersivePortals && ImmersivePortalsIntegration.isImmersivePortalsLoaded()
+				boolean useImmersivePortals = CTPConfigConfiguration.IMMERSIVE_PORTALS_COMPAT.get();
+				boolean immersiveMode = !coordinateMode && useImmersivePortals && ImmersivePortalsIntegration.isImmersivePortalsLoaded()
 					&& ImmersivePortalsIntegration.hasMatchingProportions(world, basePos);
 				
 				
@@ -73,6 +74,23 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 				
 				BlockEntity linkedBE = world.getBlockEntity(basePos);
 				boolean isLinked = linkedBE != null && linkedBE.getPersistentData().getBoolean("isLinked");
+				var dialer = coordinateMode && linkedBE instanceof CustomPortalBaseBlockEntity base
+					? QuantumDialerBlockEntity.attached(base) : null;
+				// A powered empty slot deliberately closes the gate, even if a link remains in the base.
+				if (dialer != null && dialer.selectedLink().isEmpty()) {
+					removeTrackedImmersivePortal(world, x, y, z);
+					clearQuantumPortalBlocks(world, x, y, z, rotation, portalWidth, portalHeight, minExtent, maxExtent);
+					setPortalVisualActive(world, basePos, false);
+					return "Empty Quantum Dialer slot";
+				}
+
+				if (coordinateMode && useImmersivePortals && ImmersivePortalsIntegration.isImmersivePortalsLoaded()
+						&& linkedBE instanceof CustomPortalBaseBlockEntity controller) {
+					clearQuantumPortalBlocks(world, x, y, z, rotation, portalWidth, portalHeight, minExtent, maxExtent);
+					String status = ImmersivePortalsIntegration.updateCoordinatePortal(controller);
+					setPortalVisualActive(world, basePos, "Portal Ready (IP)".equals(status));
+					return status;
+				}
 
 				
 				if (isLinked && !coordinateMode) {
@@ -200,7 +218,7 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 				double tx, ty, tz, yaw;
 
 				if (coordinateMode) {
-					ItemStack invStack = (itemFromBlockInventory(world, basePos, 0).copy());
+					ItemStack invStack = dialer == null ? itemFromBlockInventory(world, basePos, 0) : dialer.selectedLink();
 
 					if (invStack.isEmpty() || !(invStack.getItem() instanceof net.createteleporters.item.ADVTplinkItem)) {
 						setPortalVisualActive(world, basePos, false);
@@ -242,7 +260,7 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 					if (target == null) return "Destination unavailable";
 					int effectColor = DyeColor.byName(QuantumPortalBlockBlock.getStoredPortalColorName(
 						payer), DyeColor.PURPLE).getTextureDiffuseColor();
-					Vec3 feet = new Vec3(tx + 0.5, ty + 1, tz + 0.5);
+					Vec3 feet = CustomPortalArrival.savedLinkFeet(tx, ty, tz, dialer != null);
 					var route = coordinateMode ? CustomPortalArrival.Route.COORDINATES : CustomPortalArrival.Route.LINK;
 					for (Entity traveler : portalEntities) {
 						if (CustomPortalArrival.onCooldown(traveler) || CustomPortalArrival.excluded(traveler)) continue;
@@ -308,7 +326,7 @@ public class CustomPortalBaseOnTickUpdateProcedure {
 
 	private static boolean removeTrackedImmersivePortal(LevelAccessor world, double x, double y, double z) {
 		BlockPos basePos = BlockPos.containing(x, y, z);
-		if (!getBlockNBTLogic(world, basePos, "immersivePortalCreated") || !ImmersivePortalsIntegration.isImmersivePortalsLoaded()) {
+		if (!getBlockNBTLogic(world, basePos, "immersivePortalCreated")) {
 			return true;
 		}
 

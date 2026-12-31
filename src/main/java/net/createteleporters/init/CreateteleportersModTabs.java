@@ -24,9 +24,11 @@ public class CreateteleportersModTabs {
 				tabData.accept(CreateteleportersModBlocks.ENTITY_TELEPORTER_SLAB.get().asItem());
 				tabData.accept(CreateteleportersModBlocks.ENTITY_TELEPORTER_QUARTER.get().asItem());
 				tabData.accept(CreateteleportersModBlocks.ITEM_TP.get().asItem());
+				tabData.accept(CreateteleportersModItems.FLUID_TELEPORTER.get());
 				tabData.accept(CreateteleportersModItems.TP_LINK.get());
 				tabData.accept(CreateteleportersModBlocks.QUANTUM_CASING.get().asItem());
 				tabData.accept(CreateteleportersModBlocks.CUSTOM_PORTAL_BASE.get().asItem());
+				tabData.accept(CreateteleportersModItems.QUANTUM_DIALER.get());
 				tabData.accept(CreateteleportersModBlocks.BLOCK_TELEPORTER.get().asItem());
 				tabData.accept(CreateteleportersModItems.ADV_TPLINK.get());
 				tabData.accept(CreateteleportersModItems.POCKET_DIMENSION_REMOTE.get());

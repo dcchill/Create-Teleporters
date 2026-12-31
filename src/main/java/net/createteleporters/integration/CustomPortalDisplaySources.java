@@ -12,6 +12,7 @@ import com.simibubi.create.content.redstone.displayLink.target.DisplayTargetStat
 import net.createteleporters.CreateteleportersMod;
 import net.createteleporters.block.CustomPortalBaseBlock;
 import net.createteleporters.block.entity.CustomPortalBaseBlockEntity;
+import net.createteleporters.block.entity.QuantumDialerBlockEntity;
 import net.createteleporters.init.CreateteleportersModBlocks;
 import net.createteleporters.util.CustomPortalSetup;
 import net.createteleporters.util.CustomPortalTeleportMode;
@@ -77,10 +78,12 @@ public final class CustomPortalDisplaySources {
         return pos.equals(main.relative(facing.getClockWise())) || pos.equals(main.relative(facing.getCounterClockWise())) ? base : null;
     }
 
-    private static MutableComponent destination(CustomPortalBaseBlockEntity base) {
+    static MutableComponent destination(CustomPortalBaseBlockEntity base) {
         CompoundTag data = base.getPersistentData();
         String dim, xKey, yKey, zKey;
         if (CustomPortalTeleportMode.COORDINATE.equals(CustomPortalTeleportMode.getOrMigrate(base))) {
+            var dialer = QuantumDialerBlockEntity.attached(base);
+            if (dialer != null) return dialer.destination().copy();
             if (!CustomPortalSetup.hasLink(base)) return noDestination();
             data = base.getItem(0).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
             dim = data.getString("dimension").trim();

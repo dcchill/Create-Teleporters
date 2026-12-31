@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#brass",
+    "brass": "create:block/brass_block",
+    "case": "createteleporters:block/quantum_casing_base",
+    "gem": "createteleporters:block/portal_controller"
+  },
+  "elements": [
+    {"name": "Pointer", "from": [7,6,11], "to": [9,11,12], "faces": {"north": {"texture": "#brass", "uv": [1,4,3,9]}, "south": {"texture": "#brass", "uv": [1,4,3,9]}, "east": {"texture": "#brass", "uv": [0,4,1,9]}, "west": {"texture": "#brass", "uv": [0,4,1,9]}, "up": {"texture": "#brass", "uv": [3,14,5,15]}, "down": {"texture": "#brass", "uv": [3,14,5,15]}}},
+    {"name": "Jewel", "from": [7,10,10], "to": [9,12,11], "rotation": {"origin": [8,11,8], "axis": "z", "angle": 45}, "shade": false, "light_emission": 15, "faces": {"north": {"texture": "#gem", "uv": [6,5,8,7]}, "south": {"texture": "#gem", "uv": [6,5,8,7]}, "up": {"texture": "#case", "uv": [3,1,5,2]}, "down": {"texture": "#case", "uv": [3,1,5,2]}, "east": {"texture": "#case", "uv": [1,3,2,5]}, "west": {"texture": "#case", "uv": [1,3,2,5]}}},
+    {"name": "Pin", "from": [7,7,10], "to": [9,9,11], "shade": false, "light_emission": 7, "faces": {"north": {"texture": "#gem", "uv": [5,8,7,10]}, "south": {"texture": "#gem", "uv": [5,8,7,10]}, "up": {"texture": "#brass", "uv": [3,0,5,1]}, "down": {"texture": "#brass", "uv": [3,0,5,1]}, "east": {"texture": "#brass", "uv": [0,3,1,5]}, "west": {"texture": "#brass", "uv": [0,3,1,5]}}}
+  ]
+}
