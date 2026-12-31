@@ -2,8 +2,6 @@
 
 # Create Teleporters Remastered
 
-[Building and operating the Rift Warp Drive](RIFT_WARP_DRIVE.md)
-
 ___**Warning: Upgrading your old world with the new Remastered Version may cause issues with the Custom Portal.  On upgrade, your Custom Portal will be replaced with the placeholder block.  Just mine that to get the new Custom Portal Base.**___
 
 # <span style="font-size: 24px; font-family: arial, helvetica, sans-serif;">R</span><span style="font-size: 24px; font-family: arial, helvetica, sans-serif;">equires Crea</span><span style="font-size: 24px; font-family: arial, helvetica, sans-serif;">te</span>
